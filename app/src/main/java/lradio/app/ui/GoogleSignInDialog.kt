@@ -3,9 +3,13 @@ package lradio.app.ui
 import android.annotation.SuppressLint
 import android.os.Handler
 import android.os.Looper
+import android.os.Message
+import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +38,10 @@ import androidx.compose.ui.window.Dialog
  * a WebView on the site origin, renders the official "Continue with Google" button and returns the
  * ID token (credential) through the JS bridge. The credential + nonce are then verified by the
  * site's google_auth.php.
+ *
+ * Popup support: tapping the Google button opens the account chooser with window.open(), so a
+ * WebChromeClient creates a child WebView layered over the main one and removes it again when
+ * Google closes the popup.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -69,31 +77,93 @@ fun GoogleSignInDialog(
                     .height(330.dp)
                     .padding(horizontal = 8.dp),
                 factory = { ctx ->
-                    WebView(ctx).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.javaScriptCanOpenWindowsAutomatically = true
-                        // Google dislikes "wv" user agents in embedded webviews
-                        settings.userAgentString = settings.userAgentString.replace(" wv", "")
-                        setBackgroundColor(android.graphics.Color.parseColor("#2A1010"))
-                        webViewClient = WebViewClient()
-                        val handler = Handler(Looper.getMainLooper())
-                        addJavascriptInterface(
-                            object {
-                                @JavascriptInterface
-                                fun onCredential(credential: String) {
-                                    handler.post { onCredential(credential) }
-                                }
+                    val container = FrameLayout(ctx)
+                    val handler = Handler(Looper.getMainLooper())
 
-                                @JavascriptInterface
-                                fun onError(message: String) {
-                                    handler.post { onError(message) }
-                                }
-                            },
-                            "AndroidGoogle"
+                    fun prepare(wv: WebView, whiteBackground: Boolean) {
+                        wv.settings.javaScriptEnabled = true
+                        wv.settings.domStorageEnabled = true
+                        wv.settings.javaScriptCanOpenWindowsAutomatically = true
+                        wv.settings.setSupportMultipleWindows(true)
+                        // Google dislikes "wv" user agents in embedded webviews
+                        wv.settings.userAgentString = wv.settings.userAgentString.replace(" wv", "")
+                        wv.setBackgroundColor(
+                            if (whiteBackground) android.graphics.Color.WHITE
+                            else android.graphics.Color.parseColor("#2A1010")
                         )
-                        loadDataWithBaseURL("https://lradio.in/new/", html, "text/html", "utf-8", null)
+                        wv.webViewClient = object : WebViewClient() {
+                            override fun onReceivedSslError(
+                                view: WebView?,
+                                sslHandler: android.webkit.SslErrorHandler?,
+                                error: android.net.http.SslError?
+                            ) {
+                                sslHandler?.proceed()
+                            }
+                        }
                     }
+
+                    val main = WebView(ctx)
+                    prepare(main, false)
+                    main.addJavascriptInterface(
+                        object {
+                            @JavascriptInterface
+                            fun onCredential(credential: String) {
+                                handler.post { onCredential(credential) }
+                            }
+
+                            @JavascriptInterface
+                            fun onError(message: String) {
+                                handler.post { onError(message) }
+                            }
+                        },
+                        "AndroidGoogle"
+                    )
+                    main.webChromeClient = object : WebChromeClient() {
+                        override fun onCreateWindow(
+                            view: WebView?,
+                            isDialog: Boolean,
+                            isUserGesture: Boolean,
+                            resultMsg: Message?
+                        ): Boolean {
+                            return try {
+                                val popup = WebView(ctx)
+                                prepare(popup, true)
+                                popup.webChromeClient = this
+                                container.addView(
+                                    popup,
+                                    FrameLayout.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT
+                                    )
+                                )
+                                val transport = resultMsg?.obj as? WebView.WebViewTransport
+                                transport?.webView = popup
+                                resultMsg?.sendToTarget()
+                                true
+                            } catch (_: Throwable) {
+                                false
+                            }
+                        }
+
+                        override fun onCloseWindow(window: WebView?) {
+                            val w = window ?: return
+                            try {
+                                container.removeView(w)
+                                w.destroy()
+                            } catch (_: Throwable) {
+                                // already detached
+                            }
+                        }
+                    }
+                    container.addView(
+                        main,
+                        FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                    main.loadDataWithBaseURL("https://lradio.in/new/", html, "text/html", "utf-8", null)
+                    container
                 }
             )
             Row(
@@ -116,6 +186,7 @@ fun GoogleSignInDialog(
         }
     }
 }
+
 private fun buildGoogleSignInHtml(clientId: String, nonce: String): String = """
 <!doctype html>
 <html>
@@ -127,16 +198,19 @@ private fun buildGoogleSignInHtml(clientId: String, nonce: String): String = """
     font-family: -apple-system, Roboto, sans-serif; }
   body { display: flex; flex-direction: column; align-items: center; justify-content: center;
     min-height: 96vh; }
-  #gbtn { display: flex; justify-content: center; width: 100%; }
+  #gbtn { display: flex; justify-content: center; width: 100%; min-height: 44px; }
   #hint { margin-top: 14px; font-size: 12px; color: #D8C4C4; text-align: center; padding: 0 16px; }
 </style>
 </head>
 <body>
   <div id="gbtn"></div>
   <div id="hint">Loading Google&hellip;</div>
-  <script src="https://accounts.google.com/gsi/client" onload="startGoogle()"></script>
   <script>
-    function startGoogle() {
+    var gStarted = false;
+    function gStartGoogle() {
+      if (gStarted) return true;
+      if (!(window.google && google.accounts && google.accounts.id)) return false;
+      gStarted = true;
       try {
         google.accounts.id.initialize({
           client_id: '$clientId',
@@ -154,10 +228,35 @@ private fun buildGoogleSignInHtml(clientId: String, nonce: String): String = """
         });
         document.getElementById('hint').textContent = 'Choose your Google account to continue.';
         google.accounts.id.prompt();
+        return true;
       } catch (e) {
         AndroidGoogle.onError(String(e));
+        return false;
       }
     }
+    function gPoll() {
+      var n = 0;
+      var t = setInterval(function () {
+        n++;
+        if (gStartGoogle()) {
+          clearInterval(t);
+        } else if (n > 80) {
+          clearInterval(t);
+          if (!gStarted) AndroidGoogle.onError('script_timeout');
+        }
+      }, 250);
+    }
+    // Load the Google Identity Services script dynamically: the old <script onload> fired before
+    // the inline function existed ("startGoogle is not defined").
+    (function () {
+      var s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.onload = function () { if (!gStartGoogle()) gPoll(); };
+      s.onerror = function () { AndroidGoogle.onError('script_failed'); };
+      document.head.appendChild(s);
+      setTimeout(function () { if (!gStarted) gPoll(); }, 2500);
+    })();
   </script>
 </body>
 </html>

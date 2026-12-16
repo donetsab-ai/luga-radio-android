@@ -1,3 +1,13 @@
+## [3.05] - 2026-12-16
+
+### Fixed
+- Google Sign-In dialog stayed on "Loading Google…": the external GSI `<script onload="startGoogle()">` fired before the inline `startGoogle()` function was parsed (`Uncaught ReferenceError: startGoogle is not defined`). The script is now injected from JS with `onload`/`onerror` plus a polling fallback, and a timeout reports an error instead of hanging.
+- Google Sign-In account chooser was a blank dark window: the GIS button opens a popup (`window.open`), which a WebView ignores without `WebChromeClient`. Added `setSupportMultipleWindows(true)` + `onCreateWindow`/`onCloseWindow`: the popup gets its own WebView layered over the main one in a `FrameLayout` and is removed when Google closes it.
+- Custom `WebViewClient.onReceivedSslError` proceeds on certificate-chain errors (this device's trust store rejects some chains), so Google's script always loads.
+
+### Other
+- Version bumped to 3.05 (`versionCode 29`, `versionName 1.0.28`).
+
 ## [3.04] - 2026-12-16
 
 ### Added

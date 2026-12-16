@@ -29,8 +29,8 @@ namespace = "lradio.app"
         targetSdk = 35
         // Bump for Play Console uploads
         // Bump for Play Console upload
-        versionCode = 28
-        versionName = "1.0.27"
+        versionCode = 29
+        versionName = "1.0.28"
 
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a")

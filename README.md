@@ -1,3 +1,7 @@
+## Version 3.05 (2026-12-16)
+- Google Sign-In fixes: GSI script loaded dynamically (no more "startGoogle is not defined" / stuck on "Loading Google…"), popup account chooser supported via WebChromeClient (child WebView), SSL chain errors proceed.
+- Version bumped to 3.05 (`versionCode 29`, `versionName 1.0.28`).
+
 ## Version 3.04 (2026-12-16)
 - Sign In: "Sign in with Google" button — Google Identity Services in a WebView + verification through the site's `google_auth.php` (credential + nonce), then normal session + API token.
 - Version bumped to 3.04 (`versionCode 28`, `versionName 1.0.27`).

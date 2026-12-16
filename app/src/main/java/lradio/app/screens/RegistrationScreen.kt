@@ -579,9 +579,13 @@ fun RegistrationScreen(
             clientId = flow.first,
             nonce = flow.second,
             onCredential = { credential -> finishGoogleSignIn(credential, flow.second) },
-            onError = {
+            onError = { message ->
                 googleFlow = null
-                googleError = "Google could not verify your account. Please try again."
+                googleError = if (message.startsWith("script_")) {
+                    "Could not load Google sign-in. Check the internet connection and try again."
+                } else {
+                    "Google could not verify your account. Please try again."
+                }
             },
             onDismiss = { googleFlow = null }
         )
