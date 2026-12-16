@@ -1,3 +1,11 @@
+## [3.08] - 2026-12-16
+
+### Fixed
+- Share card from Top 40 had no cover: the row passes the disk-cached artwork URI (`file://…`), and `ShareCard.downloadBitmap` opened every URL as `HttpURLConnection` (ClassCastException → cover = null). `downloadBitmap` now accepts remote URLs, `file://`, `content://` and plain file paths; Top 40 also prefers the remote (high-res) artwork URL and falls back to the cached file.
+
+### Other
+- Version bumped to 3.08 (`versionCode 32`, `versionName 1.0.31`).
+
 ## [3.07] - 2026-12-16
 
 ### Added

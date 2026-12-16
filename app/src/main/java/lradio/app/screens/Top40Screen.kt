@@ -597,7 +597,7 @@ private fun Top40PlayedTrackRow(
                                 title = shareTitle,
                                 artist = shareArtist,
                                 shareUrl = url,
-                                coverUrl = cachedCoverUri?.toString() ?: expandedArtUrl ?: imageUrl,
+                                coverUrl = expandedArtUrl ?: imageUrl ?: cachedCoverUri?.toString(),
                                 subtitle = null,
                                 shareText = "Listen to $shareArtist - $shareTitle on Luga Radio: $url",
                                 rank = position

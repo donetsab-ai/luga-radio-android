@@ -56,7 +56,7 @@ object ShareCard {
         val safeArtist = request.artist.trim().ifBlank { "LUGA RADIO" }
         val line3 = request.subtitle?.trim()?.takeIf { it.isNotBlank() }
             ?: "Trance \u00B7 Progressive \u00B7 Dance"
-        val cover = if (!request.coverUrl.isNullOrBlank()) downloadBitmap(request.coverUrl) else null
+        val cover = if (!request.coverUrl.isNullOrBlank()) downloadBitmap(context, request.coverUrl) else null
         val bmp = when (format) {
             ShareFormat.LANDSCAPE -> renderCard(safeTitle, safeArtist, line3, request.shareUrl, cover, request.rank)
             ShareFormat.PORTRAIT -> renderStory(safeTitle, safeArtist, line3, request.shareUrl, cover, request.rank)
@@ -105,16 +105,36 @@ object ShareCard {
         rendered.second.recycle()
     }
 
-    private fun downloadBitmap(urlStr: String): Bitmap? = try {
-        val u = URL(SiteApi.httpLradio(urlStr))
-        val conn = (u.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 8000
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "Mozilla/5.0")
+    /**
+     * Loads the cover for the share card. Supports remote URLs (http/https) as well as local
+     * `file://`, `content://` and plain file paths — the Top 40 / Tracks played rows hand over
+     * disk-cached artwork URIs, which cannot be opened as HttpURLConnection.
+     */
+    private fun downloadBitmap(context: Context, urlStr: String): Bitmap? = try {
+        val s = urlStr.trim()
+        when {
+            s.isEmpty() -> null
+            s.startsWith("content://", ignoreCase = true) -> {
+                context.contentResolver.openInputStream(android.net.Uri.parse(s))
+                    ?.use { BitmapFactory.decodeStream(it) }
+            }
+            s.startsWith("file://", ignoreCase = true) -> {
+                val path = android.net.Uri.parse(s).path
+                if (path.isNullOrBlank()) null else BitmapFactory.decodeFile(path)
+            }
+            s.startsWith("/") -> BitmapFactory.decodeFile(s)
+            else -> {
+                val u = URL(SiteApi.httpLradio(s))
+                val conn = (u.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 8000
+                    readTimeout = 8000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "Mozilla/5.0")
+                }
+                if (conn.responseCode != 200) null
+                else conn.inputStream.use { BitmapFactory.decodeStream(it) }
+            }
         }
-        if (conn.responseCode != 200) null
-        else conn.inputStream.use { BitmapFactory.decodeStream(it) }
     } catch (_: Throwable) {
         null
     }

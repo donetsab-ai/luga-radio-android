@@ -1,3 +1,7 @@
+## Version 3.08 (2026-12-16)
+- Fixed missing cover in Top 40 share card: `ShareCard.downloadBitmap` supports local cached artwork URIs (`file://`, `content://`, file paths) in addition to http(s); Top 40 prefers the remote artwork URL.
+- Version bumped to 3.08 (`versionCode 32`, `versionName 1.0.31`).
+
 ## Version 3.07 (2026-12-16)
 - Top 40 expanded row: Dislike button + Share button opening the same share preview dialog as the main page; share cards now draw the Top 40 rank badge on the cover area (landscape + story).
 - Version bumped to 3.07 (`versionCode 31`, `versionName 1.0.30`).
