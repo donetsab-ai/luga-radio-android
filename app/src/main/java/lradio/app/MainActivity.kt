@@ -1297,7 +1297,10 @@ Screen.MyPlaylist ->
                     Screen.GuestDj -> GuestDjScreen(onBack = { current = Screen.Main })
                     Screen.Orders -> OrdersScreen()
                     Screen.Chat -> ChatScreen(onGoToSignIn = { current = Screen.Registration })
-					Screen.About -> AboutScreen(onPrivacyPolicy = { current = Screen.PrivacyPolicy })
+					Screen.About -> AboutScreen(
+    onPrivacyPolicy = { current = Screen.PrivacyPolicy },
+    session = userSession
+)
                     Screen.PrivacyPolicy -> PrivacyPolicyScreen(onBack = { current = Screen.Registration })
                 }
             }

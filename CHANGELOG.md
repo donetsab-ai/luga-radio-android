@@ -1,3 +1,14 @@
+## [3.06] - 2026-12-16
+
+### Changed
+- **About page rebuilt like the website** (`screens/AboutScreen.kt`, site `renderAboutPage`): hero card with the station logo (`lugaradio_header_low`), eyebrow "DANCE RADIO STATION · CYPRUS", slogan "Feel the rhythm. Wherever you are.", the station description, links **Contact the station** / **Privacy policy**, and (in wide/landscape mode) the logo and text side by side like the site grid.
+- "Contact the station" opens the contact form (name / email / subject / message, name and email prefilled from the signed-in account) that sends through the site's **contact.php** with the same success/error wording; below it the contact e-mail link.
+- Three value cards from the site: 01 Always on, 02 Made for music, 03 One community.
+- New `network/ContactRepository.kt` (POST `contact.php` JSON `{name, email, subject, message, website}`, maps `email_not_configured`, `oauth_*`, `gmail_*` codes to the site's messages).
+
+### Other
+- Version bumped to 3.06 (`versionCode 30`, `versionName 1.0.29`).
+
 ## [3.05] - 2026-12-16
 
 ### Fixed

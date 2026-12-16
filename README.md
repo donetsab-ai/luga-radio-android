@@ -1,3 +1,7 @@
+## Version 3.06 (2026-12-16)
+- About page rebuilt like the site: hero card (logo, eyebrow, slogan, description), "Contact the station" form (contact.php) + Privacy policy link, three value cards; wide layout shows logo and text side by side.
+- Version bumped to 3.06 (`versionCode 30`, `versionName 1.0.29`).
+
 ## Version 3.05 (2026-12-16)
 - Google Sign-In fixes: GSI script loaded dynamically (no more "startGoogle is not defined" / stuck on "Loading Google…"), popup account chooser supported via WebChromeClient (child WebView), SSL chain errors proceed.
 - Version bumped to 3.05 (`versionCode 29`, `versionName 1.0.28`).
