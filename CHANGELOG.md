@@ -1,3 +1,12 @@
+## [3.07] - 2026-12-16
+
+### Added
+- Top 40 → expanded track row: **Dislike** button (`track_dislike.php` with the signed-in API token, same behaviour/toasts as the main page) and **Share** button that opens the same share preview dialog as the main page (Landscape / Story cards, Preview, Share, Copy link).
+- Share cards: Top 40 chart position badge on the cover area — replicates the site's `drawTop40RankBadge` (dark plate with orange border, orange medal with a star, "TOP 40" caption and the "#N" rank), placed in the text column for the landscape card (artist/title/genre shifted down by 78 px like on the site) and above the cover for the Story card. `ShareRequest` got a `rank: Int?` field.
+
+### Other
+- Version bumped to 3.07 (`versionCode 31`, `versionName 1.0.30`).
+
 ## [3.06] - 2026-12-16
 
 ### Changed

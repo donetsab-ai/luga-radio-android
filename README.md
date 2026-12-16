@@ -1,3 +1,7 @@
+## Version 3.07 (2026-12-16)
+- Top 40 expanded row: Dislike button + Share button opening the same share preview dialog as the main page; share cards now draw the Top 40 rank badge on the cover area (landscape + story).
+- Version bumped to 3.07 (`versionCode 31`, `versionName 1.0.30`).
+
 ## Version 3.06 (2026-12-16)
 - About page rebuilt like the site: hero card (logo, eyebrow, slogan, description), "Contact the station" form (contact.php) + Privacy policy link, three value cards; wide layout shows logo and text side by side.
 - Version bumped to 3.06 (`versionCode 30`, `versionName 1.0.29`).

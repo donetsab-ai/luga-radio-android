@@ -38,6 +38,8 @@ import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MusicNote
@@ -69,6 +71,10 @@ import android.os.Environment
 import android.widget.Toast
 import org.json.JSONArray
 import lradio.app.network.sendTrackLike
+import lradio.app.network.sendTrackDislike
+import lradio.app.ui.SharePreviewDialog
+import lradio.app.util.ShareRequest
+import lradio.app.util.ShareUtils
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.media3.common.MediaItem
@@ -107,6 +113,7 @@ fun Top40Screen(
     }
 
     var expandedRowId by remember { mutableStateOf<String?>(null) }
+    var shareRequest by remember { mutableStateOf<ShareRequest?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
@@ -152,7 +159,8 @@ fun Top40Screen(
                     onArtworkCached = onArtworkCached,
                     rowId = rowId,
                     expandedRowId = expandedRowId,
-                    onExpandedRowChange = { expandedRowId = it }
+                    onExpandedRowChange = { expandedRowId = it },
+                    onShare = { req -> shareRequest = req }
                 )
             }
         
@@ -170,6 +178,12 @@ fun Top40Screen(
                 .padding(end = 2.dp)
         )
     }
+
+    // Share preview (landscape / story) — same dialog as on the main screen, with the chart rank.
+    SharePreviewDialog(
+        request = shareRequest,
+        onDismiss = { shareRequest = null }
+    )
 }
 
 @Composable
@@ -184,7 +198,8 @@ private fun Top40PlayedTrackRow(
     onArtworkCached: (String, String?) -> Unit,
     rowId: String,
     expandedRowId: String?,
-    onExpandedRowChange: (String?) -> Unit
+    onExpandedRowChange: (String?) -> Unit,
+    onShare: (ShareRequest) -> Unit = {}
 ) {
     // Same layout + dropdown actions as "Tracks played"
     val baseRowBg = if (isEven) Color(0xFFB03232) else Color(0xFFA22A2A)
@@ -535,6 +550,71 @@ private fun Top40PlayedTrackRow(
                     modifier = Modifier.padding(start = 2.dp)
                 )
                 Spacer(modifier = Modifier.width(14.dp))
+                // Dislike (site track_dislike.php; requires the signed-in API token)
+                IconButton(
+                    onClick = {
+                        val tk = lradio.app.playlists.PlaylistStore.getToken(context)
+                        if (tk.isNullOrBlank()) {
+                            Toast.makeText(context, "Sign in to dislike tracks", Toast.LENGTH_SHORT).show()
+                            return@IconButton
+                        }
+                        scope.launch {
+                            val trackForServer = meta?.rawTitle?.trim().takeIf { !it.isNullOrBlank() }
+                                ?: rawTitle.trim().takeIf { it.isNotBlank() }
+                                ?: "${item.artist} - ${item.title}".trim()
+                            val res = sendTrackDislike(context, trackForServer, tk)
+                            if (res.ok) {
+                                res.likes?.let { n ->
+                                    meta = (meta ?: runCatching { baseRepo.getMetaFor(trackForServer, force = true) }.getOrNull())
+                                        ?.copy(likes = n)
+                                }
+                                Toast.makeText(context, "Disliked", Toast.LENGTH_SHORT).show()
+                            } else {
+                                Toast.makeText(context, res.errorDesc ?: "Dislike failed", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ThumbDown,
+                        contentDescription = "Dislike",
+                        tint = accent
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                // Share (same preview dialog as the main page, + Top 40 rank badge on the cover)
+                IconButton(
+                    onClick = {
+                        val fullTitle = "${item.artist} - ${item.title}".trim()
+                        val catalogName = meta?.rawTitle?.trim().takeIf { !it.isNullOrBlank() } ?: fullTitle
+                        val url = ShareUtils.trackUrl(catalogName)
+                        val shareTitle = item.title.ifBlank { catalogName }
+                        val shareArtist = item.artist.ifBlank { "LUGA RADIO" }
+                        onShare(
+                            ShareRequest(
+                                title = shareTitle,
+                                artist = shareArtist,
+                                shareUrl = url,
+                                coverUrl = cachedCoverUri?.toString() ?: expandedArtUrl ?: imageUrl,
+                                subtitle = null,
+                                shareText = "Listen to $shareArtist - $shareTitle on Luga Radio: $url",
+                                rank = position
+                            )
+                        )
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Share,
+                        contentDescription = "Share",
+                        tint = accent
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+
 
                 // Add to playlist
                 IconButton(

@@ -29,7 +29,9 @@ data class ShareRequest(
     val shareUrl: String,
     val coverUrl: String? = null,
     val subtitle: String? = null,
-    val shareText: String
+    val shareText: String,
+    /** Top 40 chart position (1..40) — draws the site's rank badge on the cover area. */
+    val rank: Int? = null
 )
 
 /**
@@ -56,8 +58,8 @@ object ShareCard {
             ?: "Trance \u00B7 Progressive \u00B7 Dance"
         val cover = if (!request.coverUrl.isNullOrBlank()) downloadBitmap(request.coverUrl) else null
         val bmp = when (format) {
-            ShareFormat.LANDSCAPE -> renderCard(safeTitle, safeArtist, line3, request.shareUrl, cover)
-            ShareFormat.PORTRAIT -> renderStory(safeTitle, safeArtist, line3, request.shareUrl, cover)
+            ShareFormat.LANDSCAPE -> renderCard(safeTitle, safeArtist, line3, request.shareUrl, cover, request.rank)
+            ShareFormat.PORTRAIT -> renderStory(safeTitle, safeArtist, line3, request.shareUrl, cover, request.rank)
         }
         try {
             val name = if (format == ShareFormat.PORTRAIT) "luga-radio-story.png" else "luga-radio-share.png"
@@ -122,7 +124,8 @@ object ShareCard {
         artist: String,
         line3: String,
         shareUrl: String,
-        cover: Bitmap?
+        cover: Bitmap?,
+        rank: Int? = null
     ): Bitmap {
         val bmp = Bitmap.createBitmap(CARD_W, CARD_H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -157,9 +160,14 @@ object ShareCard {
         val maxW = 520f
         drawFitted(c, "LUGA RADIO  \u00B7  CYPRUS", x, 115f, 22f, 0xFFFFAD68.toInt(), true, maxW)
         drawFitted(c, "ON AIR  \u00B7  24/7", x, 157f, 20f, 0xFFFFFFFF.toInt(), true, maxW)
-        drawFitted(c, artist, x, 250f, 28f, 0xFFFFE0C5.toInt(), true, maxW)
-        drawFitted(c, title, x, 320f, 42f, 0xFFFFFFFF.toInt(), true, maxW)
-        drawFitted(c, line3, x, 375f, 20f, 0xC7FFFFFF.toInt(), false, maxW)
+        val chartRank = rank?.takeIf { it in 1..40 }
+        if (chartRank != null) {
+            drawTop40RankBadge(c, chartRank, 630f, 178f, 140f, 110f)
+        }
+        val infoOffset = if (chartRank != null) 78f else 0f
+        drawFitted(c, artist, x, 250f + infoOffset, 28f, 0xFFFFE0C5.toInt(), true, maxW)
+        drawFitted(c, title, x, 320f + infoOffset, 42f, 0xFFFFFFFF.toInt(), true, maxW)
+        drawFitted(c, line3, x, 375f + infoOffset, 20f, 0xC7FFFFFF.toInt(), false, maxW)
         drawFitted(c, "LRADIO.IN", x, 505f, 19f, 0xFFFFAD68.toInt(), true, maxW)
         drawFitted(c, shareUrl, x, 538f, 15f, 0xB8FFFFFF.toInt(), false, maxW)
         drawFitted(c, "Listen live from Cyprus", x, 568f, 16f, 0xB8FFFFFF.toInt(), false, maxW)
@@ -175,7 +183,8 @@ object ShareCard {
         artist: String,
         line3: String,
         shareUrl: String,
-        cover: Bitmap?
+        cover: Bitmap?,
+        rank: Int? = null
     ): Bitmap {
         val bmp = Bitmap.createBitmap(STORY_W, STORY_H, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
@@ -210,6 +219,9 @@ object ShareCard {
         val cx = 540f
         drawFitted(c, "LUGA RADIO  \u00B7  CYPRUS", cx, 180f, 32f, 0xFFFFAD68.toInt(), true, 920f, centered = true)
         drawFitted(c, "ON AIR  \u00B7  24/7", cx, 235f, 26f, 0xFFFFFFFF.toInt(), true, 920f, centered = true)
+        rank?.takeIf { it in 1..40 }?.let { chartRank ->
+            drawTop40RankBadge(c, chartRank, 470f, 255f, 140f, 110f)
+        }
 
         // Big cover: 880×880 at (100, 385), rounded.
         if (cover != null) {
@@ -233,6 +245,65 @@ object ShareCard {
         drawFitted(c, line3, cx, 1800f, 23f, 0xB8FFFFFF.toInt(), false, 960f, centered = true)
         drawFitted(c, shareUrl, cx, 1850f, 19f, 0x99FFFFFF.toInt(), false, 960f, centered = true)
         return bmp
+    }
+
+    /**
+     * Top 40 rank badge (site drawTop40RankBadge): rounded dark plate with an orange border,
+     * the orange "medal" with a star, "TOP 40" caption and "#N" (auto-shrinking to fit).
+     */
+    private fun drawTop40RankBadge(canvas: Canvas, rank: Int, x: Float, y: Float, width: Float, height: Float) {
+        if (rank !in 1..40) return
+        val radius = 14f
+        // Plate: rgba(25,13,16,.94) with a 3 px #f97519 border.
+        val plateFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF0190D10.toInt() }
+        canvas.drawRoundRect(RectF(x, y, x + width, y + height), radius, radius, plateFill)
+        val plateBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+            color = 0xFFF97519.toInt()
+        }
+        canvas.drawRoundRect(RectF(x, y, x + width, y + height), radius, radius, plateBorder)
+
+        val medalX = x + width / 2f
+        val medalY = y + 22f
+        val medalFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF97519.toInt() }
+        canvas.drawCircle(medalX, medalY, 14f, medalFill)
+        val medalBorder = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = 0xFFFFD27A.toInt()
+        }
+        canvas.drawCircle(medalX, medalY, 14f, medalBorder)
+        val star = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            textSize = 17f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("\u2605", medalX, medalY + 6f, star)
+
+        val caption = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFAD68.toInt()
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        canvas.drawText("TOP 40", medalX, y + 53f, caption)
+
+        val rankText = "#$rank"
+        val rankPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFFFFFFF.toInt()
+            typeface = Typeface.DEFAULT_BOLD
+            textAlign = Paint.Align.CENTER
+        }
+        var rankSize = 42f
+        val maxRankWidth = width - 16f
+        rankPaint.textSize = rankSize
+        while (rankSize > 12f && rankPaint.measureText(rankText) > maxRankWidth) {
+            rankSize -= 1f
+            rankPaint.textSize = rankSize
+        }
+        canvas.drawText(rankText, medalX, y + 101f, rankPaint)
     }
 
     /** Draws text at [x]/[y] (baseline), shrinking the font and ellipsizing to fit [maxWidth]. */
