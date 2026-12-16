@@ -1,3 +1,11 @@
+## [3.04] - 2026-12-16
+
+### Added
+- Sign In screen: **Sign in with Google** (same backend flow as the web login page). New `auth/GoogleAuthRepository.kt` (reads the site's `googleClientId` from `index.php`, verifies the Google credential via `POST google_auth.php` with credential + nonce, maps the site's error codes to the same messages) and `ui/GoogleSignInDialog.kt` (Google Identity Services inside a WebView on the site origin with the official "Continue with Google" button and a JS bridge returning the ID token). On success the app stores the session (`AuthStore`) and the API token (`PlaylistStore`), like a password login.
+
+### Other
+- Version bumped to 3.04 (`versionCode 28`, `versionName 1.0.27`).
+
 ## [3.03] - 2026-12-16
 
 ### Changed

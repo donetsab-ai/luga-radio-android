@@ -1,3 +1,7 @@
+## Version 3.04 (2026-12-16)
+- Sign In: "Sign in with Google" button — Google Identity Services in a WebView + verification through the site's `google_auth.php` (credential + nonce), then normal session + API token.
+- Version bumped to 3.04 (`versionCode 28`, `versionName 1.0.27`).
+
 ## Version 3.03 (2026-12-16)
 - Admin → Mailing: recipients list is a bounded scrollable block (max 240 dp) with "N of M shown" counter and "No recipients match …" hint.
 - Version bumped to 3.03 (`versionCode 27`, `versionName 1.0.26`).

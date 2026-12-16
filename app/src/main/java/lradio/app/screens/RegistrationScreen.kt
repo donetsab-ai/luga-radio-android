@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -33,6 +34,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -44,7 +46,9 @@ import coil.request.ImageRequest
 import kotlinx.coroutines.launch
 import lradio.app.auth.AuthRepository
 import lradio.app.auth.AuthStore
+import lradio.app.auth.GoogleAuthRepository
 import lradio.app.auth.UserSession
+import lradio.app.ui.GoogleSignInDialog
 import lradio.app.util.countryFlagEmoji
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -93,6 +97,41 @@ fun RegistrationScreen(
     var password by remember { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    // Google sign-in (site google_auth.php flow)
+    var googleLoading by remember { mutableStateOf(false) }
+    var googleError by remember { mutableStateOf<String?>(null) }
+    // clientId to nonce while the Google web dialog is open
+    var googleFlow by remember { mutableStateOf<Pair<String, String>?>(null) }
+
+    fun finishGoogleSignIn(credential: String, nonce: String) {
+        googleFlow = null
+        googleLoading = true
+        googleError = null
+        scope.launch {
+            try {
+                val res = GoogleAuthRepository.authenticate(credential, nonce)
+                if (!res.ok) {
+                    googleError = GoogleAuthRepository.errorMessage(res.error)
+                    return@launch
+                }
+                val meta = AuthRepository.fetchUserMeta(res.username)
+                val s = UserSession(
+                    username = res.username,
+                    accountType = res.level,
+                    email = meta?.email.orEmpty(),
+                    countryCode = meta?.countryCode.orEmpty(),
+                    registeredAtSec = meta?.registeredAtSec
+                )
+                AuthStore.save(context, s)
+                lradio.app.playlists.PlaylistStore.saveToken(context, res.token, res.expiresAtSec)
+                error = null
+                onSessionChanged(s)
+            } finally {
+                googleLoading = false
+            }
+        }
+    }
 
     // Forgot password UI
     var showForgot by remember { mutableStateOf(false) }
@@ -199,6 +238,62 @@ fun RegistrationScreen(
                     Spacer(Modifier.padding(6.dp))
                 }
                 Text("Sign In")
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // Google sign-in (site: divider "or" + Google button)
+            Spacer(Modifier.height(12.dp))
+            HorizontalDivider(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color.White.copy(alpha = 0.20f)
+            )
+            Spacer(Modifier.height(10.dp))
+
+            Button(
+                onClick = {
+                    if (googleLoading || loading) return@Button
+                    googleLoading = true
+                    googleError = null
+                    scope.launch {
+                        try {
+                            val clientId = GoogleAuthRepository.clientId()
+                            val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+                            val nonce = bytes.joinToString("") { b -> "%02x".format(b) }
+                            googleFlow = clientId to nonce
+                        } finally {
+                            googleLoading = false
+                        }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !loading && !googleLoading,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFFFFF),
+                    contentColor = Color(0xFF1F1F1F),
+                    disabledContainerColor = Color(0xFFFFFFFF).copy(alpha = 0.6f),
+                    disabledContentColor = Color(0xFF1F1F1F).copy(alpha = 0.6f)
+                )
+            ) {
+                if (googleLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = Color(0xFF4285F4)
+                    )
+                    Spacer(Modifier.size(8.dp))
+                }
+                Text("Sign in with Google")
+            }
+
+            if (googleError != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = googleError!!,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
 
             Spacer(Modifier.height(8.dp))
@@ -475,5 +570,20 @@ fun RegistrationScreen(
                 )
             }
         }
+    }
+
+    // Google account picker (Google Identity Services in a WebView) — returns the ID token.
+    val flow = googleFlow
+    if (flow != null) {
+        GoogleSignInDialog(
+            clientId = flow.first,
+            nonce = flow.second,
+            onCredential = { credential -> finishGoogleSignIn(credential, flow.second) },
+            onError = {
+                googleFlow = null
+                googleError = "Google could not verify your account. Please try again."
+            },
+            onDismiss = { googleFlow = null }
+        )
     }
 }
