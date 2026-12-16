@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material3.Icon
@@ -37,7 +36,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AcUnit
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.ThumbDown
@@ -692,36 +690,9 @@ private fun LazyColumnScrollbar(
     }
 }
 
-@Composable
-private fun BookmarkStripes(
-    modifier: Modifier = Modifier,
-    color: Color
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-        horizontalAlignment = Alignment.End
-    ) {
-        Box(
-            modifier = Modifier
-                .width(16.dp)
-                .height(3.dp)
-                .background(color, RoundedCornerShape(2.dp))
-        )
-        Box(
-            modifier = Modifier
-                .width(16.dp)
-                .height(3.dp)
-                .background(color, RoundedCornerShape(2.dp))
-        )
-    }
-}
-
 // --- Track actions (copied from MainScreen to keep TOP40 standalone) ---
 
 private const val TOP40_PREFS = "main_screen_cache"
-private const val KEY_PLAYLIST_SET = "playlist_set"
-
 private fun top40Prefs(context: Context) =
     context.getSharedPreferences(TOP40_PREFS, Context.MODE_PRIVATE)
 
@@ -1041,29 +1012,6 @@ private fun MiniControllerTrackPlayer(
 
 
 @Composable
-private fun TrackStyleBadgeCompact(
-    style: String,
-    modifier: Modifier = Modifier
-) {
-    val s = style.trim()
-    if (s.isBlank()) return
-
-    Surface(
-        modifier = modifier,
-        color = Color.Black.copy(alpha = 0.55f),
-        shape = RectangleShape
-    ) {
-        Text(
-            text = s,
-            color = Color.White.copy(alpha = 0.95f),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 7.sp),
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-        )
-    }
-}
-
-@Composable
 private fun TrackStyleBadge(
     style: String,
     modifier: Modifier = Modifier
@@ -1191,17 +1139,6 @@ private fun loadCachedWaveUri(context: Context, cacheId: String): Uri? {
     if (cacheId.isBlank()) return null
     val f = waveFileFor(context, cacheId)
     return if (f.exists() && f.length() > 0) Uri.fromFile(f) else null
-}
-
-private fun buildWaveUrlFromMp3Url(mp3Url: String?): String? {
-    val u = mp3Url?.trim().orEmpty()
-    if (u.isBlank()) return null
-    val last = runCatching { Uri.parse(u).lastPathSegment }.getOrNull()?.trim().orEmpty()
-    if (last.isBlank()) return null
-    val pngName = last.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), ".png")
-    val base = u.substringBeforeLast("/", missingDelimiterValue = "")
-    if (base.isBlank()) return null
-    return "$base/$pngName"
 }
 
 private suspend fun ensureWaveCachedIfExists(context: Context, cacheId: String, waveUrl: String): Uri? {

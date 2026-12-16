@@ -126,8 +126,6 @@ private fun parseTextMessages(text: String): List<ChatMessage> {
     }
 
 companion object {
-        private const val SMILEY_BASE_URL = "http://lradio.in/chat/images/images/"
-
         // token -> name
         val CHAT_SMILEYS: List<Pair<String, String>> = listOf(
             ":)" to "smiley",
@@ -149,8 +147,6 @@ companion object {
 
         val SMILEY_TOKENS: List<String> = CHAT_SMILEYS.map { it.first }
         val SMILEY_MAP: Map<String, String> = CHAT_SMILEYS.toMap()
-
-        fun smileyUrlByName(name: String): String = SMILEY_BASE_URL + name + ".gif"
 
         /**
          * Splits message into segments:

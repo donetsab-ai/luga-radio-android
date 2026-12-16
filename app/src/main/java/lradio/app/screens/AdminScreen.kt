@@ -765,21 +765,6 @@ private fun AdminProposalsSection(token: String) {
     }
 }
 
-private fun adminJsonSummary(j: JSONObject?): String {
-    if (j == null) return "No data"
-    val sb = StringBuilder()
-    val keys = j.keys()
-    while (keys.hasNext()) {
-        val k = keys.next()
-        val v = j.opt(k)
-        if (v is String || v is Number || v is Boolean) {
-            if (sb.isNotEmpty()) sb.append(" \u00B7 ")
-            sb.append(k).append(": ").append(v)
-        }
-    }
-    return sb.toString().ifBlank { "Done" }
-}
-
 @Composable
 private fun AdminCoverFinderSection(token: String) {
     val context = LocalContext.current

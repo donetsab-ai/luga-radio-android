@@ -43,7 +43,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -1841,19 +1840,7 @@ fun EqSpectrumView(
         eqLevelsMb.map { it.toFloat() / 100f }.toFloatArray()
     }
     
-    fun normalizeSpectrumValue(raw: Float, freqHz: Float): Float {
-        // 1) log-frequency weighting (reduce bass dominance)
-        val logFreq = kotlin.math.ln(freqHz.coerceAtLeast(20f))
-        val normFreq = (logFreq - kotlin.math.ln(20f)) / (kotlin.math.ln(20000f) - kotlin.math.ln(20f))
-        val freqWeight = 0.6f + 0.4f * normFreq   // lows ~0.6, highs ~1.0
-
-        // 2) dynamic compression (sqrt) to lift highs visually
-        val compressed = kotlin.math.sqrt(raw.coerceIn(0f, 1f))
-
-        // 3) final normalized value
-        return (compressed * freqWeight).coerceIn(0f, 1f)
-    }
-fun gainDbFor(freqHz: Float): Float {
+    fun gainDbFor(freqHz: Float): Float {
         if (!eqEnabled) return 0f
         if (bandLogHz.isEmpty() || bandGainDb.isEmpty()) return 0f
         val lf = kotlin.math.ln(freqHz.coerceAtLeast(1f))

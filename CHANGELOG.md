@@ -1,3 +1,13 @@
+## [3.14] - 2026-12-16
+
+### Cleanup (IDE / compiler warnings)
+- Removed **8 unused imports** in `MainActivity.kt`, `AdminListenersSection.kt`, `EditUserScreen.kt`, `MainScreen.kt`, `MixShowDetailsScreen.kt`, `MyPlaylistScreen.kt`, `Top40Screen.kt`, `BattleScreen.kt`.
+- Removed **dead code** (unused `private`/public declarations) flagged by IDE inspections: `adminJsonSummary`, `BattleCard`, `battleStatusLabel`, `addToPlaylist`, `BookmarkStripes` (Main + Top 40), `fetchArtworkFromITunes`, `HistoryIconButton`, `mainBuildOnAirLabel`, `MiniActionButton`, `MiniIconActionButton`, `styleToIcon`, `enqueueDownloadMixDetails`, `requestJsonForm`, `applyLiveNowPlayingToPlayer`, `NOTIFICATION_CHANNEL_ID`, `NOTIFICATION_ID`, `buildWaveUrlFromMp3Url`, `KEY_PLAYLIST_SET` (both files), `TrackStyleBadgeCompact`, `WeatherChip`, `MixShowDropdownStyled`, `smileyUrlByName`, `CoverRepository.resolveFromServer`, `normalizeSpectrumValue`, `PlaylistApi.catalogVersion`, `PlaylistStore.setToken` / `getTokenExpiresAt`, `ShareCard.shareTrack`, `ShareUtils.battleUrl`, `SMILEY_BASE_URL`.
+- Deleted **fully unused files**: `ui/HomeStatusBar.kt`, `screens/PlaceholderScreen.kt`, `ui/LRadioPopupMenu.kt`, `network/CoverProposeRepository.kt`, `util/SimpleHttp.kt` (duplicate of `chat/SimpleHttp.kt`).
+- Removed the unused `isEven` parameter of `PlayedTrackRow` (+ `@Suppress("UNUSED_PARAMETER")`) and the unused `onClose` parameter of `EpisodeDropdownMenu`.
+- `compileDebugKotlin` (with `--warning-mode all`): 0 warnings; `lintDebug`: "No issues found.".
+- Version bumped to 3.14 (`versionCode 38`, `versionName 1.0.37`).
+
 ## [3.13] - 2026-12-16
 
 ### Changed

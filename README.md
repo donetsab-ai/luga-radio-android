@@ -1,3 +1,7 @@
+## Version 3.14 (2026-12-16)
+- Project-wide cleanup: 8 unused imports, ~30 unused functions/constants/parameters and 5 dead files removed (HomeStatusBar, PlaceholderScreen, LRadioPopupMenu, CoverProposeRepository, util/SimpleHttp); compiler 0 warnings, Lint "No issues found.".
+- Version bumped to 3.14 (`versionCode 38`, `versionName 1.0.37`).
+
 ## Version 3.13 (2026-12-16)
 - Kotlin 2.0.21 + Compose Compiler Gradle plugin (`org.jetbrains.kotlin.plugin.compose`): fixes the "Composable function call without Compose plugin" IDE hints; build and lint stay clean.
 - Version bumped to 3.13 (`versionCode 37`, `versionName 1.0.36`).

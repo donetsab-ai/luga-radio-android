@@ -68,12 +68,6 @@ object CoverRepository {
         return null
     }
 
-    /** Server cover database lookup only (used as the last step before the default picture). */
-    suspend fun resolveFromServer(context: Context, trackName: String): String? {
-        loadManifest(context)
-        return coverForTrackName(trackName)
-    }
-
     /**
      * Buffered cover lookup for the main page: the result (including "no cover") is stored in an
      * in-memory map for the whole session, so the list never re-queries the internet for the same

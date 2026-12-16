@@ -64,7 +64,6 @@ import lradio.app.network.PodcastMainRepository
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.layout.ContentScale
@@ -91,8 +90,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.text.style.TextOverflow
 import android.util.Xml
@@ -127,10 +124,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.MusicNote
-import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.AcUnit
 import java.time.ZonedDateTime
 import java.time.ZoneOffset
 import lradio.app.network.AirBaseScheduleRepository
@@ -348,8 +341,6 @@ private const val KEY_NOW_KEY = "now_key"
 private const val KEY_NOW_ART_URL = "now_art_url"
 private const val KEY_ART_CACHE_JSON = "art_cache_json"
 
-private const val KEY_PLAYLIST_SET = "playlist_set"
-
 private fun mainPrefs(context: Context) =
     context.getSharedPreferences(MAIN_CACHE_PREFS, Context.MODE_PRIVATE)
 
@@ -375,15 +366,6 @@ private fun mapLikeErrorToEnglish(raw: String?): String {
         (lower.startsWith("http")) -> "Request failed"
         else -> s
     }
-}
-
-private fun addToPlaylist(context: Context, trackTitle: String) {
-    val t = trackTitle.trim()
-    if (t.isBlank()) return
-    val prefs = mainPrefs(context)
-    val cur = prefs.getStringSet(KEY_PLAYLIST_SET, emptySet())?.toMutableSet() ?: mutableSetOf()
-    cur.add(t)
-    prefs.edit().putStringSet(KEY_PLAYLIST_SET, cur).apply()
 }
 
 private fun loadCachedHistory(context: Context): Pair<List<PlayedTrack>, String> {
@@ -465,16 +447,6 @@ private fun saveNowArtwork(context: Context, requestKey: String, url: String?) {
         .putString(KEY_NOW_KEY, requestKey)
         .putString(KEY_NOW_ART_URL, url ?: "")
         .apply()
-}
-
-private fun styleToIcon(style: String?): androidx.compose.ui.graphics.vector.ImageVector {
-    return when (style?.trim()?.lowercase()) {
-        "trance" -> Icons.Filled.GraphicEq
-        "house" -> Icons.Filled.Home
-        "chill" -> Icons.Filled.AcUnit
-        "re" -> Icons.Filled.MusicNote
-        else -> Icons.Filled.MusicNote
-    }
 }
 
 @OptIn(ExperimentalMaterialApi::class)
@@ -1081,12 +1053,11 @@ todayMixShowModels = all.mapNotNull { e ->
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
                                 )
                             }
-                            lastPlayed.drop(1).forEachIndexed { index, item ->
+                            lastPlayed.drop(1).forEach { item ->
                                 val isTop40 = top40Repo.isTop40(top40Index, item.artist, item.title)
                                 PlayedTrackRow(
                                     item = item,
                                     mixShowEpisodes = mixShowEpisodes,
-                                    isEven = (index % 2 == 0),
                                     isTop40 = isTop40,
                                     artworkCache = artworkCacheState.value,
                                     onArtworkCached = { k, v ->
@@ -1185,12 +1156,11 @@ todayMixShowModels = all.mapNotNull { e ->
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp)
                             )
                         }
-                        lastPlayed.drop(1).forEachIndexed { index, item ->
+                        lastPlayed.drop(1).forEach { item ->
                             val isTop40 = top40Repo.isTop40(top40Index, item.artist, item.title)
                             PlayedTrackRow(
                                 item = item,
                                 mixShowEpisodes = mixShowEpisodes,
-                                isEven = (index % 2 == 0),
                                 isTop40 = isTop40,
                                 artworkCache = artworkCacheState.value,
                                 onArtworkCached = { k, v ->
@@ -1474,12 +1444,10 @@ private fun HeroDetails(
     }
 }
 
-@Suppress("UNUSED_PARAMETER")
 @Composable
 private fun PlayedTrackRow(
     item: PlayedTrack,
     mixShowEpisodes: List<PodcastMainRepository.Episode>,
-    isEven: Boolean,
     isTop40: Boolean,
     artworkCache: Map<String, String?>,
     onArtworkCached: (String, String?) -> Unit,
@@ -1810,77 +1778,6 @@ private fun Top40Badge(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun BookmarkStripes(
-    modifier: Modifier = Modifier,
-    color: Color
-) {
-    Column(
-        modifier = modifier,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-        horizontalAlignment = Alignment.End
-    ) {
-        Box(
-            modifier = Modifier
-                .width(16.dp)
-                .height(3.dp)
-                .background(color, RoundedCornerShape(2.dp))
-        )
-        Box(
-            modifier = Modifier
-                .width(16.dp)
-                .height(3.dp)
-                .background(color, RoundedCornerShape(2.dp))
-        )
-    }
-}
-
-@Composable
-private fun MiniActionButton(
-    symbol: String,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .background(Color(0xFF6B0F0F))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = symbol,
-            color = tint,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = FontWeight.Bold
-        )
-    }
-}
-
-
-@Composable
-private fun MiniIconActionButton(
-    imageVector: ImageVector,
-    tint: Color,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(28.dp)
-            .clip(CircleShape)
-            .background(Color(0xFF6B0F0F))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = imageVector,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(16.dp)
-        )
-    }
-}
 
 @SuppressLint("FrequentlyChangedStateReadInComposition")
 @Composable
@@ -1983,39 +1880,6 @@ private fun splitArtistTitle(full: String): Pair<String, String> {
     if (s.isBlank()) return "" to ""
     val parts = s.split(" - ", limit = 2)
     return if (parts.size == 2) parts[0].trim() to parts[1].trim() else "" to s
-}
-
-private suspend fun fetchArtworkFromITunes(queryRaw: String): String? = withContext(Dispatchers.IO) {
-    try {
-        val query = queryRaw.trim()
-        if (query.isBlank()) return@withContext null
-
-        val term = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
-        val url = URL("https://itunes.apple.com/search?term=$term&media=music&limit=1")
-
-        val conn = (url.openConnection() as HttpURLConnection).apply {
-            connectTimeout = 5000
-            readTimeout = 5000
-            requestMethod = "GET"
-            setRequestProperty("Accept", "application/json")
-        }
-
-        if (conn.responseCode != 200) return@withContext null
-
-        val body = conn.inputStream.use { it.bufferedReader().readText() }
-        val json = JSONObject(body)
-        val results = json.optJSONArray("results") ?: return@withContext null
-        if (results.length() == 0) return@withContext null
-
-        val item = results.getJSONObject(0)
-        val art = item.optString("artworkUrl100", "")
-        if (art.isBlank()) return@withContext null
-
-        // улучшим качество: заменим 100x100 на 600x600 (iTunes обычно поддерживает)
-        art.replace("100x100", "600x600")
-    } catch (_: Exception) {
-        null
-    }
 }
 
 
@@ -2265,19 +2129,6 @@ private fun mainFindOnAirShowTitle(models: List<MixShowDetailsModel>): String? {
 
 
 
-
-private fun mainBuildOnAirLabel(entry: AirBaseScheduleRepository.MixShowEntry): String {
-    val flags = listOf(entry.week1, entry.week2, entry.week3, entry.week4).map { it.trim() }
-    val weeks = flags.mapIndexedNotNull { idx, v -> if (v == "1") (idx + 1) else null }
-
-    return if (weeks.size == 4) {
-        "On Air weekly"
-    } else if (weeks.isNotEmpty()) {
-        "On Air " + weeks.joinToString(",") + " week of the month"
-    } else {
-        "On Air"
-    }
-}
 
 
 // --- MixShow episode helpers (main.txt) ---
@@ -2543,29 +2394,6 @@ private fun HistoryBadge(text: String, outline: Boolean) {
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.8.sp,
             maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun HistoryIconButton(
-    imageVector: ImageVector,
-    description: String,
-    tintOverride: Color? = null,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(30.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = imageVector,
-            contentDescription = description,
-            tint = tintOverride ?: Color(0xFF9DA2A4),
-            modifier = Modifier.size(17.dp)
         )
     }
 }

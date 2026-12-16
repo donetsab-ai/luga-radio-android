@@ -52,14 +52,12 @@ import android.widget.Toast
 import lradio.app.playlists.PlaylistApi
 import lradio.app.playlists.PlaylistStore
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Slider
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import lradio.app.util.ShareUtils
-import java.net.URL
 import java.net.URLEncoder
 import lradio.app.network.sendTrackLike
 import androidx.compose.foundation.layout.width
@@ -335,8 +333,7 @@ fun MixShowDetailsScreen(
                                 if (delta != 0) {
                                     showLikesTotal += delta
                                 }
-                            },
-                            onClose = { expandedEpisodeId = null }
+                            }
                         )
                     }
                 }
@@ -439,7 +436,6 @@ private fun EpisodeDropdownMenu(
     coverUrl: String,
     controller: MediaController?,
     onLikeApplied: (Int) -> Unit,
-    @Suppress("UNUSED_PARAMETER") onClose: () -> Unit,
 ) {
 
     val context = LocalContext.current
@@ -693,22 +689,6 @@ Toast.makeText(
 }
 }
 }
-}
-private fun enqueueDownloadMixDetails(context: android.content.Context, url: String, fileName: String) {
-    try {
-        val req = android.app.DownloadManager.Request(android.net.Uri.parse(url)).apply {
-            setTitle(fileName)
-            setDescription("LR radio mix download")
-            setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
-            setAllowedOverRoaming(true)
-            setAllowedOverMetered(true)
-        }
-        val dm = context.getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-        dm.enqueue(req)
-    } catch (_: Exception) {
-        // ignore
-    }
 }
 private fun buildMixShowSignatureUrl(mixName: String): String {
     // Server convention: http://lradio.in/mp3_lradio/main/podcast/Waves/<mix name>.png

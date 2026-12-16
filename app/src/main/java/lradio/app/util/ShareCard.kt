@@ -94,17 +94,6 @@ object ShareCard {
         }.onFailure { ShareUtils.share(context, text) }
     }
 
-    /** Direct share (landscape card) without preview — kept as a simple fallback. */
-    suspend fun shareTrack(context: Context, request: ShareRequest) {
-        val rendered = renderFile(context, request, ShareFormat.LANDSCAPE)
-        if (rendered == null) {
-            ShareUtils.share(context, request.shareText)
-            return
-        }
-        shareFile(context, rendered.first, request.shareText)
-        rendered.second.recycle()
-    }
-
     /**
      * Loads the cover for the share card. Supports remote URLs (http/https) as well as local
      * `file://`, `content://` and plain file paths — the Top 40 / Tracks played rows hand over

@@ -54,15 +54,9 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import lradio.app.network.TrackBaseRepository
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 
 @Composable
 fun MixShowsScreen(onSelect: (MixShowDetailsModel) -> Unit) {
@@ -517,77 +511,3 @@ private fun convertFromCyprusToLocal(baseDay: DayOfWeek, baseTime: LocalTime): P
     return localDayName to localTimeStr
 }
 
-@Composable
-fun MixShowDropdownStyled(
-    title: String,
-    coverUrl: String?,
-    signatureUrl: String?,
-    isPlaying: Boolean,
-    currentTime: String,
-    totalTime: String,
-    onPlayPause: () -> Unit,
-    onLike: () -> Unit,
-    onAddToPlaylist: () -> Unit
-) {
-    Column(modifier = Modifier.fillMaxWidth().padding(8.dp)) {
-
-        // Cover + Title
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (coverUrl != null) {
-                AsyncImage(
-                    model = coverUrl,
-                    contentDescription = null,
-                    modifier = Modifier.size(64.dp)
-                )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
-        }
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        // Player controls
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onPlayPause) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = null
-                )
-            }
-
-            Column(modifier = Modifier.weight(1f)) {
-                if (signatureUrl != null) {
-                    AsyncImage(
-                        model = signatureUrl,
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxWidth().height(32.dp)
-                    )
-                } else {
-                    Slider(
-                        value = 0f,
-                        onValueChange = {},
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                Text("$currentTime / $totalTime", style = MaterialTheme.typography.bodySmall)
-            }
-        }
-
-        Spacer(modifier = Modifier.height(6.dp))
-
-        // Bottom actions
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = "MIXSHOW",
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(end = 12.dp)
-            )
-            IconButton(onClick = onLike) {
-                Icon(Icons.Outlined.FavoriteBorder, contentDescription = null)
-            }
-            IconButton(onClick = onAddToPlaylist) {
-                Icon(Icons.AutoMirrored.Filled.PlaylistAdd, contentDescription = null)
-            }
-        }
-    }
-}

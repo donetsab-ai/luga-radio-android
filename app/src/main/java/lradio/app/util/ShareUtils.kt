@@ -17,9 +17,6 @@ object ShareUtils {
     fun mixShowUrl(author: String, title: String): String =
         SITE_PAGE_BASE + "podcasts&show=" + SiteApi.enc(author) + "&show_title=" + SiteApi.enc(title)
 
-    fun battleUrl(battleId: String): String =
-        SITE_PAGE_BASE + "battle&id=" + SiteApi.enc(battleId)
-
     fun share(context: Context, text: String, subject: String = "Luga Radio") {
         val t = text.trim()
         if (t.isBlank()) return

@@ -68,11 +68,6 @@ class PlaylistApi(
         LoginResult(token = token, expiresAtSec = exp)
     }
 
-    suspend fun catalogVersion(token: String): String? = withContext(Dispatchers.IO) {
-        val json = requestJson("GET", urlFor("catalog/version"), token, null) ?: return@withContext null
-        json.optString("version", "").ifBlank { null }
-    }
-
     suspend fun listPlaylists(token: String): Pair<List<Playlist>, String?> = withContext(Dispatchers.IO) {
         val json = requestJson("GET", urlFor("playlists"), token, null) ?: return@withContext emptyList<Playlist>() to null
         val arr = json.optJSONArray("playlists") ?: JSONArray()
@@ -248,49 +243,6 @@ suspend fun addTrackToDefault(
         }
         return q.toString()
     }
-    private fun requestJsonForm(
-        method: String,
-        url: String,
-        token: String?,
-        formBody: String?,
-        extraHeaders: Map<String, String> = emptyMap()
-    ): JSONObject? {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10000
-            readTimeout = 10000
-            requestMethod = method
-            setRequestProperty("Accept", "application/json")
-            setRequestProperty("User-Agent", "Mozilla/5.0")
-            if (!token.isNullOrBlank()) {
-                setRequestProperty("Authorization", "Bearer $token")
-            }
-            for ((k, v) in extraHeaders) {
-                setRequestProperty(k, v)
-            }
-            if (formBody != null) {
-                doOutput = true
-                setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
-            }
-        }
-
-        if (formBody != null) {
-            val bytes = formBody.toByteArray(StandardCharsets.UTF_8)
-            conn.outputStream.use { it.write(bytes) }
-        }
-
-        val code = runCatching { conn.responseCode }.getOrElse { 0 }
-        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-        val raw = runCatching { stream?.use { it.readBytes().toString(StandardCharsets.UTF_8) } }.getOrNull().orEmpty()
-        if (raw.isBlank()) return null
-
-        if (code !in 200..299) {
-            Log.w("PlaylistApi", "HTTP $code for $method $url: $raw")
-            return null
-        }
-
-        return runCatching { JSONObject(raw) }.getOrNull()
-    }
-
 
 
     private fun requestJson(

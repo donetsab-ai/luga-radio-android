@@ -28,8 +28,6 @@ object PlaylistStore {
     private fun p(context: Context) = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
 
     fun getToken(context: Context): String? = p(context).getString(KEY_TOKEN, null)
-    fun setToken(context: Context, token: String) { p(context).edit().putString(KEY_TOKEN, token).apply() }
-
 
     fun saveToken(context: Context, token: String, expiresAtSec: Long = 0L) {
         p(context).edit()
@@ -37,9 +35,6 @@ object PlaylistStore {
             .putLong(KEY_TOKEN_EXPIRES, expiresAtSec)
             .apply()
     }
-
-    /** Expiry (unix seconds) of the stored API token; 0 when unknown. */
-    fun getTokenExpiresAt(context: Context): Long = p(context).getLong(KEY_TOKEN_EXPIRES, 0L)
 
     fun getDefaultPlaylistId(context: Context): String? = p(context).getString(KEY_DEFAULT_ID, null)
     fun setDefaultPlaylistId(context: Context, id: String) { p(context).edit().putString(KEY_DEFAULT_ID, id).apply() }

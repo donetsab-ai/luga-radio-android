@@ -1,6 +1,5 @@
 package lradio.app.screens
 
-import lradio.app.util.COUNTRIES
 import lradio.app.util.Country
 import lradio.app.util.countryFlagEmoji
 

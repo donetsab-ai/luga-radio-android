@@ -136,9 +136,6 @@ class RadioService : MediaLibraryService() {
         const val EXTRA_TRACK_TITLE = "extra_track_title"
         const val EXTRA_ARTWORK_URL = "extra_artwork_url"
 
-        private const val NOTIFICATION_CHANNEL_ID = "lugaradio_playback"
-        private const val NOTIFICATION_ID = 1001
-
         // Shared cache with MainScreen (so app open/offline shows last known track/artwork)
         private const val MAIN_CACHE_PREFS = "main_screen_cache"
         private const val KEY_NOW_KEY = "now_key"
@@ -1522,38 +1519,6 @@ private fun applyEqToDynamicsProcessing() {
         if (s.isBlank()) return "" to ""
         val parts = s.split(" - ", limit = 2)
         return if (parts.size == 2) parts[0].trim() to parts[1].trim() else "" to s
-    }
-
-    private fun applyLiveNowPlayingToPlayer(rawTitle: String, artworkUrl: String?) {
-        val current = player.currentMediaItem ?: return
-        val uri = current.localConfiguration?.uri ?: return
-
-        val (artist, title) = splitArtistTitle(rawTitle)
-
-        val mm = MediaMetadata.Builder()
-            .setArtist(artist)
-            .setTitle(title)
-            .apply {
-                if (!artworkUrl.isNullOrBlank()) {
-                    try {
-                        setArtworkUri(Uri.parse(artworkUrl))
-                    } catch (_: Throwable) {}
-                }
-            }
-            .build()
-
-        val updated = MediaItem.Builder()
-            .setUri(uri)
-            .setMediaId(current.mediaId)
-            .setMediaMetadata(mm)
-            .build()
-
-        // Replace without interrupting playback (live stream keeps same URI).
-        try {
-            player.replaceMediaItem(player.currentMediaItemIndex, updated)
-        } catch (_: Throwable) {
-            // Fallback: ignore
-        }
     }
 
 
