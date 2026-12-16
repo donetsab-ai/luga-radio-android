@@ -1,3 +1,11 @@
+## [3.13] - 2026-12-16
+
+### Changed
+- **Kotlin 2.0.21 + Compose Compiler Gradle plugin** (`org.jetbrains.kotlin.plugin.compose` 2.0.21) instead of Kotlin 1.9.22 with `composeOptions.kotlinCompilerExtensionVersion = "1.5.8"`.
+  This removes the Android Studio inspections **"Composable function call without Compose plugin"** that were shown on every `@Composable` call (the IDE only recognises the Compose compiler through the Gradle plugin since Kotlin 2.0).
+- `compileDebugKotlin`, `assembleDebug` and `lintDebug` stay clean (0 warnings, "No issues found.").
+- Version bumped to 3.13 (`versionCode 37`, `versionName 1.0.36`).
+
 ## [3.12] - 2026-12-16
 
 ### Added

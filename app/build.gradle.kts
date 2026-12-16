@@ -1,6 +1,7 @@
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
@@ -29,8 +30,8 @@ namespace = "lradio.app"
         targetSdk = 35
         // Bump for Play Console uploads
         // Bump for Play Console upload
-        versionCode = 36
-        versionName = "1.0.35"
+        versionCode = 37
+        versionName = "1.0.36"
 
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a")
@@ -48,9 +49,9 @@ namespace = "lradio.app"
         buildConfig = true
     }
 
-    composeOptions {
-        kotlinCompilerExtensionVersion = "1.5.8"
-    }
+    // NOTE: with Kotlin 2.0+ the Compose compiler version comes from
+    // `org.jetbrains.kotlin.plugin.compose` (see root build.gradle.kts), so
+    // `composeOptions { kotlinCompilerExtensionVersion = ... }` is no longer used.
 
     compileOptions {
         isCoreLibraryDesugaringEnabled = true

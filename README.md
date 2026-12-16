@@ -1,3 +1,7 @@
+## Version 3.13 (2026-12-16)
+- Kotlin 2.0.21 + Compose Compiler Gradle plugin (`org.jetbrains.kotlin.plugin.compose`): fixes the "Composable function call without Compose plugin" IDE hints; build and lint stay clean.
+- Version bumped to 3.13 (`versionCode 37`, `versionName 1.0.36`).
+
 ## Version 3.12 (2026-12-16)
 - Admin -> Listeners like the site: live channel cards (Current / 192 / 128 kbps, refresh every 15 s), 15-second listeners history chart with 24h/12h/6h/2h/1h ranges + legend + axes, App activity (7 stat cards, daily bars, footnotes) and Connected listeners tables (IP / Player / Online) for both streams.
 - Stats now come from the root `admin_stats.php` (the `/new/` copy has no live sampler data).
