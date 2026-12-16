@@ -96,8 +96,19 @@ object AdminApi {
         useRoot = true
     )
 
-    suspend fun getStats(context: Context, days: Int, token: String): SiteApi.JsonResponse =
-        SiteApi.getJson(context, "admin_stats.php?days=$days", bearer = token)
+    suspend fun getStats(
+        context: Context,
+        days: Int,
+        token: String,
+        live: Boolean = false
+    ): SiteApi.JsonResponse = SiteApi.getJson(
+        context,
+        "admin_stats.php?days=$days" + if (live) "&live=1" else "",
+        bearer = token,
+        // The live sampler (data/listeners_15s.txt) is read by the domain-root stats endpoint;
+        // the /new/ copy returns null listeners/history.
+        useRoot = true
+    )
 
     suspend fun getMail(context: Context, action: String, token: String): SiteApi.JsonResponse =
         SiteApi.getJson(context, "admin_mail.php?action=${SiteApi.enc(action)}", bearer = token)

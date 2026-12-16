@@ -1,3 +1,17 @@
+## [3.12] - 2026-12-16
+
+### Added
+- **Admin -> Listeners section like the website** (`screens/AdminListenersSection.kt`, site `loadListenersPage` / `renderAdminStats` over `admin_stats.php`):
+  - **Broadcast channels** block with live cards *Current listeners / 192 kbps / 128 kbps* (values refreshed every 15 s via `admin_stats.php?days=7&live=1`);
+  - **LISTENERS** history card: caption `Last Nh - avg X - peak Y`, range chips **24h / 12h / 6h / 2h / 1h**, legend and a three-series chart (Total `#f97316`, 192 kbps `#38bdf8`, 128 kbps `#a3e635`) with grid, y/x axis labels and gap detection (>15 min breaks the line), "sampled every 15 s" footnote; chips move under the title on narrow screens so the caption never wraps;
+  - **App activity - last 14 days**: 7 stat cards (unique installs, avg daily installs, install-days, sessions, app opens, listening time, avg session), per-day active-install bars and both footnotes;
+  - **Connected listeners**: per-stream tables (`192 kbps - N`, `128 kbps - N`) with IP / Player / Online columns (site `formatOnlineTime` `H:MM:SS`), plus shortcuts to the full Stats / Listeners screens.
+- `AdminApi.getStats(..., live)` and `AdminStatCardText` helper; the section replaces the old "Stats / Listeners" chip in the admin section list.
+
+### Fixed
+- Statistics are requested from the domain-root endpoint (`lradio.in/admin_stats.php`): the `/new/` copy returns `current_listeners: null` and an empty history because the 15-second sampler file (`data/listeners_15s.txt`) is only read from the root.
+- Version bumped to 3.12 (`versionCode 36`, `versionName 1.0.35`).
+
 ## [3.11] - 2026-12-16
 
 ### Changed

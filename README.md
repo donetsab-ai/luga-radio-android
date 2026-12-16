@@ -1,3 +1,8 @@
+## Version 3.12 (2026-12-16)
+- Admin -> Listeners like the site: live channel cards (Current / 192 / 128 kbps, refresh every 15 s), 15-second listeners history chart with 24h/12h/6h/2h/1h ranges + legend + axes, App activity (7 stat cards, daily bars, footnotes) and Connected listeners tables (IP / Player / Online) for both streams.
+- Stats now come from the root `admin_stats.php` (the `/new/` copy has no live sampler data).
+- Version bumped to 3.12 (`versionCode 36`, `versionName 1.0.35`).
+
 ## Version 3.11 (2026-12-16)
 - My Playlists like the site: default playlist opens automatically and is displayed as "Lradio Best" (display only); top bar with playlist dropdown + "+ New" (new playlist opens at once); playlist header with Edit/Refresh; card grid removed.
 - Version bumped to 3.11 (`versionCode 35`, `versionName 1.0.34`).

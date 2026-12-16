@@ -77,7 +77,7 @@ private val ADMIN_SECTIONS = listOf(
     AdminSection("cover_finder", "Auto-find covers"),
     AdminSection("live", "Live counter"),
     AdminSection("ip", "IP"),
-    AdminSection("links", "Stats / Listeners")
+    AdminSection("listeners", "Listeners")
 )
 
 /** Site-like administration screen (web admin panel sections over admin_tools.php / admin_mail.php). */
@@ -194,7 +194,7 @@ fun AdminScreen(
                     "cover_finder" -> AdminCoverFinderSection(tk)
                     "live" -> AdminLiveSection(tk)
                     "ip" -> AdminIpSection(tk)
-                    "links" -> AdminLinksSection(onOpenStats, onOpenListeners)
+                    "listeners" -> AdminListenersSection(tk, onOpenStats, onOpenListeners)
                 }
             }
         }
@@ -876,27 +876,6 @@ private fun AdminCoverFinderSection(token: String) {
                 "Automatically searches iTunes, Deezer and Cover Art Archive (MusicBrainz) for tracks " +
                     "that are missing a cover and stores the best match locally."
             )
-        }
-        Spacer(Modifier.height(10.dp))
-    }
-}
-
-@Composable
-private fun AdminLinksSection(onOpenStats: () -> Unit, onOpenListeners: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        AdminPanel("Status") {
-            AdminRow(
-                title = "Listener statistics",
-                subtitle = "admin_stats.php?days=14"
-            ) {
-                AdminButton("Open Stats") { onOpenStats() }
-            }
-            AdminRow(
-                title = "Listeners (live clients)",
-                subtitle = "Connected IPs and channels"
-            ) {
-                AdminButton("Open Listeners") { onOpenListeners() }
-            }
         }
         Spacer(Modifier.height(10.dp))
     }

@@ -96,6 +96,12 @@ internal fun AdminMultilineField(
 /** Site-like stat card (.stat-card): muted label + big bold value. */
 @Composable
 internal fun AdminStatCard(label: String, value: Int, modifier: Modifier = Modifier) {
+    AdminStatCardText(label = label, value = value.toString(), modifier = modifier)
+}
+
+/** Stat card with a preformatted value (e.g. "12.5", "1h 5m", "\u2014"). */
+@Composable
+internal fun AdminStatCardText(label: String, value: String, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(8.dp)
     Column(
         modifier = modifier
@@ -113,7 +119,7 @@ internal fun AdminStatCard(label: String, value: Int, modifier: Modifier = Modif
         )
         Spacer(Modifier.height(2.dp))
         Text(
-            text = value.toString(),
+            text = value,
             color = Color.White,
             fontSize = 20.sp,
             lineHeight = 24.sp,
