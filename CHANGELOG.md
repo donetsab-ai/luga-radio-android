@@ -1,3 +1,17 @@
+## [3.00] - 2026-12-16
+
+### Added
+- Admin → Users (site parity): the user list now has a **search field by name** (also matches e-mail) and rows show the avatar + last-login date; tapping a row opens a **user details dialog** (`screens/AdminUserDialog.kt`).
+- User dialog: avatar with **Change photo** (pick image → centre-cropped 512 px JPEG → `admin_tools.php?action=user_avatar&username=…`, multipart field `avatar`, Bearer token), **Email**, **Country code (2 letters)**, **Access level** chips (User / Admin / Pro = 0/1/2), **New password** (blank = keep), Registered / Last login dates, **Save user** (`action=update_user`) and **Delete user** with confirmation (`action=delete_user`, hidden for the signed-in admin) — the Delete button was moved from the list row into this dialog.
+- `AdminApi.postUserAvatar(...)` for the site admin avatar upload endpoint.
+
+### Changed
+- `AdminRow` supports an optional leading slot (avatar) and `onClick` (row click), trailing slot kept last for existing call sites.
+- `AdminScreen(currentUsername = …)` receives the signed-in username (passed from `MainActivity`) so the admin cannot delete himself from the dialog.
+
+### Other
+- Version bumped to 3.00 (`versionCode 24`, `versionName 1.0.23`).
+
 ## [2.99] - 2026-12-16
 
 ### Changed

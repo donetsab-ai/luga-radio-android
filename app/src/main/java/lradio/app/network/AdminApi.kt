@@ -32,6 +32,26 @@ object AdminApi {
         bearer = token
     )
 
+    /**
+     * Upload a user avatar (site admin action: POST admin_tools.php?action=user_avatar&username=...,
+     * multipart field "avatar"). The server centre-crops the image to a 512 px JPEG.
+     */
+    suspend fun postUserAvatar(
+        context: Context,
+        username: String,
+        jpegBytes: ByteArray,
+        token: String
+    ): SiteApi.JsonResponse = SiteApi.postMultipart(
+        context = context,
+        path = "admin_tools.php?action=user_avatar&username=${SiteApi.enc(username)}",
+        fields = emptyMap(),
+        fileField = "avatar",
+        fileName = "avatar.jpg",
+        fileBytes = jpegBytes,
+        fileMime = "image/jpeg",
+        bearer = token
+    )
+
     suspend fun getStats(context: Context, days: Int, token: String): SiteApi.JsonResponse =
         SiteApi.getJson(context, "admin_stats.php?days=$days", bearer = token)
 

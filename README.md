@@ -1,3 +1,7 @@
+## Version 3.00 (2026-12-16)
+- Admin → Users: search field by name, avatars + last-login in rows, row click opens a user details dialog (avatar "Change photo" upload via `admin_tools.php?action=user_avatar`, e-mail, country, access level User/Admin/Pro, new password, dates, Save user, Delete user with confirmation).
+- Version bumped to 3.00 (`versionCode 24`, `versionName 1.0.23`).
+
 ## Version 2.99 (2026-12-16)
 - New launcher icon: adaptive icon (dark-red gradient + orange glow + new Luga Radio wordmark) and legacy PNG mipmaps; manifest uses `@mipmap/ic_launcher` / `@mipmap/ic_launcher_round`.
 - Old blue logo splash removed: dark-red launch window/Android 12+ splash background (`splash_window_background.xml`, `@color/splash_background`) before the animated Compose splash; notification fallback art updated (`lugaradio_artwork.png`).

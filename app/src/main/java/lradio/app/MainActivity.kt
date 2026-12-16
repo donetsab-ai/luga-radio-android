@@ -1241,7 +1241,8 @@ Screen.Admin -> {
         AdminScreen(
             onBack = { current = adminBackTarget },
             onOpenStats = { adminBackTarget = Screen.Admin; current = Screen.Stats },
-            onOpenListeners = { adminBackTarget = Screen.Admin; current = Screen.Listeners }
+            onOpenListeners = { adminBackTarget = Screen.Admin; current = Screen.Listeners },
+            currentUsername = userSession?.username
         )
     }
 }

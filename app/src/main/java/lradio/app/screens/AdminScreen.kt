@@ -15,12 +15,14 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
@@ -83,7 +85,8 @@ private val ADMIN_SECTIONS = listOf(
 fun AdminScreen(
     onBack: () -> Unit = {},
     onOpenStats: () -> Unit = {},
-    onOpenListeners: () -> Unit = {}
+    onOpenListeners: () -> Unit = {},
+    currentUsername: String? = null
 ) {
     val context = LocalContext.current
     val token = remember { PlaylistStore.getToken(context) }
@@ -177,7 +180,7 @@ fun AdminScreen(
             } else {
                 val tk = token
                 when (selected) {
-                    "users" -> AdminUsersSection(tk)
+                    "users" -> AdminUsersSection(tk, currentUsername)
                     "schedule" -> AdminScheduleSection(tk)
                     "chat" -> AdminChatSection(tk)
                     "comments" -> AdminCommentsSection(tk)
@@ -316,18 +319,25 @@ internal fun AdminButton(
 internal fun AdminRow(
     title: String,
     subtitle: String = "",
+    leading: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
     val shape = RoundedCornerShape(10.dp)
+    var rowModifier = Modifier
+        .fillMaxWidth()
+        .clip(shape)
+        .background(Color.White.copy(alpha = 0.03f))
+        .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
+    if (onClick != null) rowModifier = rowModifier.clickable { onClick() }
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(Color.White.copy(alpha = 0.03f))
-            .border(1.dp, Color.White.copy(alpha = 0.10f), shape)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
+        modifier = rowModifier.padding(horizontal = 12.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        if (leading != null) {
+            leading()
+            Spacer(Modifier.width(10.dp))
+        }
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -360,13 +370,19 @@ internal fun AdminRow(
 // ---- sections ---------------------------------------------------------------
 
 @Composable
-private fun AdminUsersSection(token: String) {
+private fun AdminUsersSection(token: String, currentUsername: String?) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var users by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var status by remember { mutableStateOf("") }
     var reload by remember { mutableStateOf(0) }
+    var query by remember { mutableStateOf("") }
+    var openedName by remember { mutableStateOf<String?>(null) }
+    // A tap on a dialog button can fall through to the row underneath right after the dialog
+    // window disappears, so ignore row clicks for a short moment after closing the dialog.
+    var dialogClosedAt by remember { mutableStateOf(0L) }
+    // Bumped after every avatar upload so AsyncImage reloads the fresh photo.
+    var avatarVersion by remember { mutableStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(reload) {
         loading = true
@@ -380,16 +396,11 @@ private fun AdminUsersSection(token: String) {
         loading = false
     }
 
-    fun action(body: JSONObject, ok: String) {
-        scope.launch {
-            val res = runCatching { AdminApi.postTools(context, body, token) }.getOrNull()
-            val j = res?.json
-            if (res == null || j == null || !j.optBoolean("ok", false)) {
-                status = res?.let { AdminApi.errorMessage(it) } ?: "Request failed"
-            } else {
-                status = ok
-                reload++
-            }
+    val filtered = remember(users, query) {
+        val q = query.trim()
+        if (q.isEmpty()) users else users.filter { u ->
+            u.optString("username").contains(q, ignoreCase = true) ||
+                u.optString("email").contains(q, ignoreCase = true)
         }
     }
 
@@ -397,25 +408,71 @@ private fun AdminUsersSection(token: String) {
         AdminPanel("Users") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
-            users.forEach { u ->
+            // Quick filter: search users by name (or e-mail)
+            AdminField(
+                value = query,
+                onChange = { query = it },
+                label = "Search by name"
+            )
+            if (!loading && filtered.isEmpty()) {
+                Text(
+                    text = if (users.isEmpty()) "No registered users were found."
+                    else "No users match \"${query.trim()}\".",
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    modifier = Modifier.padding(vertical = 6.dp)
+                )
+            }
+            filtered.forEach { u ->
                 val name = u.optString("username")
                 val level = u.optInt("level", 0)
+                val lastLogin = formatAdminDate(u.optLong("last_login", 0L))
+                val subtitle = listOf(
+                    u.optString("email"),
+                    u.optString("country"),
+                    if (lastLogin.isNotBlank()) "Last login: $lastLogin" else ""
+                ).filter { it.isNotBlank() }.joinToString(" \u00B7 ")
                 AdminRow(
-                    title = if (level == 1) "$name  (admin)" else name,
-                    subtitle = listOf(u.optString("email"), u.optString("country"))
-                        .filter { it.isNotBlank() }
-                        .joinToString(" \u00B7 ")
-                ) {
-                    AdminButton("Delete", danger = true) {
-                        action(
-                            JSONObject().put("action", "delete_user").put("username", name),
-                            "User deleted: $name"
-                        )
+                    title = if (level == 1) "$name  (admin)" else if (level == 2) "$name  (pro)" else name,
+                    subtitle = subtitle,
+                    leading = { AdminUserAvatar(name = name, size = 34.dp, version = avatarVersion) },
+                    onClick = {
+                        if (System.currentTimeMillis() - dialogClosedAt > 450L) openedName = name
                     }
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.ChevronRight,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.55f),
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }
         Spacer(Modifier.height(10.dp))
+    }
+
+    val opened = users.firstOrNull { it.optString("username") == openedName }
+    if (opened != null) {
+        AdminUserDialog(
+            user = opened,
+            token = token,
+            currentUsername = currentUsername,
+            avatarVersion = avatarVersion,
+            onAvatarChanged = { avatarVersion = System.currentTimeMillis() },
+            onDismiss = {
+                dialogClosedAt = System.currentTimeMillis()
+                openedName = null
+            },
+            onResult = { message ->
+                dialogClosedAt = System.currentTimeMillis()
+                status = message
+                openedName = null
+                avatarVersion = System.currentTimeMillis()
+                reload++
+            }
+        )
     }
 }
 
