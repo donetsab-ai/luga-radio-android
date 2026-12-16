@@ -292,9 +292,9 @@ internal fun AdminField(
 @Composable
 internal fun AdminButton(
     text: String,
+    modifier: Modifier = Modifier,
     enabled: Boolean = true,
     danger: Boolean = false,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Button(

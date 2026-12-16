@@ -1,5 +1,6 @@
 package lradio.app.analytics
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.util.Log
@@ -26,6 +27,7 @@ import java.util.UUID
 class AnalyticsLogger private constructor(private val context: Context) {
 
     companion object {
+        @SuppressLint("StaticFieldLeak")
         @Volatile private var instance: AnalyticsLogger? = null
 
         fun get(context: Context): AnalyticsLogger {

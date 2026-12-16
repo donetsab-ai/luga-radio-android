@@ -1,3 +1,7 @@
+## Version 3.10 (2026-12-16)
+- Android Lint cleaned to zero issues (was 45 errors / 64 warnings): Media3 UnstableApi opt-in, SessionError/CommandButton constants, API-23 network access guards, ContextCompat.registerReceiver, manifest MEDIA_PLAY_FROM_SEARCH + `<queries>` + split data tags, Locale-safe formatting, modifier parameter order, unused resources/drawables cleanup, monochrome adaptive icon; lint config without upgrade-only nags.
+- Version bumped to 3.10 (`versionCode 34`, `versionName = "1.0.33"`).
+
 ## Version 3.09 (2026-12-16)
 - Rotation (portrait ⇄ landscape) keeps the activity alive (`configChanges` in the manifest) — forms, dialogs, expanded rows, chat input and navigation keep their data; layout just re-flows.
 - Warnings cleanup: removed unused parameters/variables, redundant safe calls, `tools:replace` on RadioService and 90 unused imports (zero Kotlin compiler warnings).

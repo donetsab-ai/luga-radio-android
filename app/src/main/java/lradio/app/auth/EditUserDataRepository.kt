@@ -32,11 +32,11 @@ object EditUserDataRepository {
         return@withContext try {
             var resp: String? = null
             for (base in EDIT_URLS) {
-				val url = buildUrl(
+                val url = buildUrl(
                     baseUrl = base,
                     user = username,
                     pass = newPassword,
-					email = newEmail,
+                    email = newEmail,
                     country = newCountryCode,
                 )
                 resp = httpGet(url)
@@ -52,9 +52,9 @@ object EditUserDataRepository {
                 if (ok) {
                     EditUserResult(ok = true, error = null)
                 } else {
-					val desc = json.optString("error_desc").takeIf { it.isNotBlank() }
-					val code = json.optString("error_code").takeIf { it.isNotBlank() }
-					val result = json.optString("result").takeIf { it.isNotBlank() }
+                    val desc = json.optString("error_desc").takeIf { it.isNotBlank() }
+                    val code = json.optString("error_code").takeIf { it.isNotBlank() }
+                    val result = json.optString("result").takeIf { it.isNotBlank() }
                     EditUserResult(ok = false, error = desc ?: code ?: result ?: "edit_failed")
                 }
             } catch (_: Exception) {
@@ -66,7 +66,7 @@ object EditUserDataRepository {
         }
     }
 
-	
+    
     suspend fun deleteUser(
         username: String,
     ): EditUserResult = withContext(Dispatchers.IO) {
@@ -119,19 +119,19 @@ object EditUserDataRepository {
     }
 
 private fun buildUrl(
-	    baseUrl: String,
-	    user: String,
-	    pass: String,
-	    email: String,
-	    country: String,
-	): String {
+    baseUrl: String,
+    user: String,
+    pass: String,
+    email: String,
+    country: String,
+): String {
     val u = URLEncoder.encode(user, "UTF-8")
     val p = URLEncoder.encode(pass, "UTF-8")
-	    val e = URLEncoder.encode(email, "UTF-8")
+    val e = URLEncoder.encode(email, "UTF-8")
     val c = URLEncoder.encode(country, "UTF-8")
     // Server expects: ?user=...&pass=...&type=1&country=...
-	    // Email is optional on the backend; sending it is harmless even if ignored.
-	    return "$baseUrl?user=$u&pass=$p&type=1&country=$c&email=$e"
+    // Email is optional on the backend; sending it is harmless even if ignored.
+    return "$baseUrl?user=$u&pass=$p&type=1&country=$c&email=$e"
 }
 
 

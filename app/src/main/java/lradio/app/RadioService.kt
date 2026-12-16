@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package lradio.app
 import android.util.Log
 
@@ -48,6 +50,7 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
+import androidx.media3.session.SessionError
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import com.google.common.util.concurrent.SettableFuture
@@ -360,8 +363,8 @@ class RadioService : MediaLibraryService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-	    // Media3 defines this as an interface (no constructor). Use `object : …Callback {}`.
-	    val callback = object : MediaLibraryService.MediaLibrarySession.Callback {
+        // Media3 defines this as an interface (no constructor). Use `object : …Callback {}`.
+        val callback = object : MediaLibraryService.MediaLibrarySession.Callback {
 
             override fun onGetLibraryRoot(
                 session: MediaLibraryService.MediaLibrarySession,
@@ -503,7 +506,7 @@ class RadioService : MediaLibraryService() {
                                     mainHandler.post { Toast.makeText(this@RadioService, "Track liked", Toast.LENGTH_SHORT).show() }
                                 }
                                 refreshNowPlayingCommandButtons()
-                                future.set(SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionResult.RESULT_ERROR_BAD_VALUE))
+                                future.set(SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionError.ERROR_BAD_VALUE))
                             }
                             future
                         }
@@ -517,7 +520,7 @@ class RadioService : MediaLibraryService() {
                                     mainHandler.post { Toast.makeText(this@RadioService, "Added to playlist", Toast.LENGTH_SHORT).show() }
                                 }
                                 refreshNowPlayingCommandButtons()
-                                future.set(SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionResult.RESULT_ERROR_BAD_VALUE))
+                                future.set(SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionError.ERROR_BAD_VALUE))
                             }
                             future
                         }
@@ -540,11 +543,11 @@ class RadioService : MediaLibraryService() {
                                 player.seekToNextMediaItem()
                                 Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
                             } else {
-                                Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                                Futures.immediateFuture(SessionResult(SessionError.ERROR_BAD_VALUE))
                             }
                         }
 
-                        else -> Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+                        else -> Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
                     }
                 }
         }
@@ -645,13 +648,13 @@ class RadioService : MediaLibraryService() {
             currentLiveTrackLikesCount = maxOf(currentLiveTrackLikesCount, resolveCurrentTrackLikesCount())
             currentTrackInAnyPlaylist = isCurrentTrackInAnyPlaylist()
 
-            val likeButton = CommandButton.Builder(0)
+            val likeButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                 .setCustomIconResId(if (currentTrackLikedInSession) R.drawable.ic_auto_heart_filled_orange else R.drawable.ic_auto_heart_outline_white)
                 .setDisplayName(currentLiveTrackLikesCount.toString())
                 .setSessionCommand(SessionCommand(ACTION_LIKE_CURRENT, Bundle.EMPTY))
                 .build()
 
-            val addButton = CommandButton.Builder(0)
+            val addButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                 .setCustomIconResId(if (currentTrackInAnyPlaylist) R.drawable.ic_auto_playlist_add_orange else R.drawable.ic_auto_playlist_add_white)
                 .setDisplayName("Add to playlist")
                 .setSessionCommand(SessionCommand(ACTION_ADD_CURRENT_TO_DEFAULT_PLAYLIST, Bundle.EMPTY))
@@ -662,13 +665,13 @@ class RadioService : MediaLibraryService() {
 
         if (!isPlaylistTrack) return ImmutableList.of()
 
-        val shuffleButton = CommandButton.Builder(0)
+        val shuffleButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
             .setCustomIconResId(if (player.shuffleModeEnabled) R.drawable.ic_auto_shuffle_orange else R.drawable.ic_auto_shuffle_white)
             .setDisplayName("Shuffle")
             .setSessionCommand(SessionCommand(ACTION_TOGGLE_PLAYLIST_SHUFFLE, Bundle.EMPTY))
             .build()
 
-        val repeatButton = CommandButton.Builder(0)
+        val repeatButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
             .setCustomIconResId(if (player.repeatMode == Player.REPEAT_MODE_ALL) R.drawable.ic_auto_repeat_orange else R.drawable.ic_auto_repeat_white)
             .setDisplayName("Repeat playlist")
             .setSessionCommand(SessionCommand(ACTION_TOGGLE_PLAYLIST_REPEAT, Bundle.EMPTY))
@@ -788,7 +791,7 @@ class RadioService : MediaLibraryService() {
             try {
                 val item = block()
                 if (item != null) future.set(LibraryResult.ofItem(item, null))
-                else future.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+                else future.set(LibraryResult.ofError(SessionError.ERROR_BAD_VALUE))
             } catch (t: Throwable) {
                 future.setException(t)
             }
@@ -859,6 +862,10 @@ class RadioService : MediaLibraryService() {
     private fun isOnlineForAuto(): Boolean {
         return try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+                @Suppress("DEPRECATION")
+                return cm.activeNetworkInfo?.isConnected == true
+            }
             val network = cm.activeNetwork ?: return false
             val caps = cm.getNetworkCapabilities(network) ?: return false
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -1349,13 +1356,13 @@ private fun applyEqToDynamicsProcessing() {
         val dpCls = dp.javaClass
         try { dpCls.getMethod("setEnabled", Boolean::class.javaPrimitiveType).invoke(dp, true) } catch (_: Throwable) {}
 
-		// Track whether we successfully applied EQ in the reflection paths below.
-		// Used to avoid redundant attempts.
-		var applied = false
+        // Track whether we successfully applied EQ in the reflection paths below.
+        // Used to avoid redundant attempts.
+        var applied = false
 
 
 
-		// ------------------------------------------------------------
+        // ------------------------------------------------------------
         // Path A (AOSP): getConfig -> edit per-channel bands -> setConfig
         // ------------------------------------------------------------
         try {
@@ -1502,7 +1509,7 @@ private fun applyEqToDynamicsProcessing() {
                     }
                 }
 
-				// no-op: best-effort EQ application
+                // no-op: best-effort EQ application
             } catch (_: Throwable) {}
         }
 
@@ -1628,12 +1635,12 @@ private fun applyEqToDynamicsProcessing() {
             }
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(trackReceiver, IntentFilter(ACTION_UPDATE_TRACK), Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(trackReceiver, IntentFilter(ACTION_UPDATE_TRACK))
-        }
+        androidx.core.content.ContextCompat.registerReceiver(
+            this,
+            trackReceiver,
+            IntentFilter(ACTION_UPDATE_TRACK),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
+        )
     }
 
     
@@ -1660,15 +1667,15 @@ private fun shouldDisplayTrack(title: String): Boolean {
     private fun startSongPolling() {
         if (songPollFuture != null) return
 
-        songPollFuture = songPollExecutor.scheduleAtFixedRate(
+        songPollFuture = songPollExecutor.scheduleWithFixedDelay(
             {
                 // Only do background comparison/updates when actually streaming (playing)
-                if (!player.isPlaying) return@scheduleAtFixedRate
+                if (!player.isPlaying) return@scheduleWithFixedDelay
 
                 val currentUri = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
-                if (!isLiveStreamUri(currentUri)) return@scheduleAtFixedRate
+                if (!isLiveStreamUri(currentUri)) return@scheduleWithFixedDelay
 
-                val titleRaw = fetchCurrentSongTitle() ?: return@scheduleAtFixedRate
+                val titleRaw = fetchCurrentSongTitle() ?: return@scheduleWithFixedDelay
                 mainHandler.post {
                     handleLiveTrackUpdate(titleRaw)
                 }

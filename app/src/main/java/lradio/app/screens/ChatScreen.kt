@@ -73,9 +73,9 @@ import androidx.compose.foundation.layout.Spacer
 @OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun ChatScreen(
-	onGoToSignIn: () -> Unit = {},
-	// Used by navigation/host to force refresh when external state changes.
-	externalRefreshKey: Any? = Unit
+    onGoToSignIn: () -> Unit = {},
+    // Used by navigation/host to force refresh when external state changes.
+    externalRefreshKey: Any? = Unit
 ) {
     val context = LocalContext.current
     val colors = rememberChatUiColors()
@@ -133,7 +133,7 @@ fun ChatScreen(
     // 1) Refresh chat DB each time the Chat screen is opened.
     // 2) While Chat is open, refresh every minute.
     // LaunchedEffect coroutine is cancelled automatically when we leave the Chat screen.
-	LaunchedEffect(externalRefreshKey) {
+    LaunchedEffect(externalRefreshKey) {
         refresh(true)
         while (isActive) {
             delay(60_000)
@@ -377,7 +377,7 @@ fun MiniChatBlock(
         }
     }
 
-	LaunchedEffect(externalRefreshKey) {
+    LaunchedEffect(externalRefreshKey) {
         refresh(true)
         while (isActive) {
             delay(60_000)

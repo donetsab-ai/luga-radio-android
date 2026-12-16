@@ -382,8 +382,8 @@ private fun EpisodeRow(
 @Composable
 private fun MixShowLikesBadge(
     count: Int,
-    label: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    label: String? = null
 ) {
     val accent = Color(0xFFFFC107)
     Row(

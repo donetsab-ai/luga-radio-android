@@ -29,12 +29,18 @@ namespace = "lradio.app"
         targetSdk = 35
         // Bump for Play Console uploads
         // Bump for Play Console upload
-        versionCode = 33
-        versionName = "1.0.32"
+        versionCode = 34
+        versionName = "1.0.33"
 
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a")
         }
+    }
+
+    lint {
+        // Dependency-upgrade nags (newer library/target versions, ChromeOS x86 ABI, autoboxing
+        // style hints) are not code problems - keep the report focused on real issues.
+        disable += setOf("GradleDependency", "OldTargetApi", "ChromeOsAbiSupport", "AutoboxingStateCreation")
     }
 
     buildFeatures {

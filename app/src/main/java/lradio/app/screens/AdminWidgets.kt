@@ -69,8 +69,8 @@ internal fun AdminMultilineField(
     value: String,
     onChange: (String) -> Unit,
     label: String,
-    minHeight: Dp = 96.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    minHeight: Dp = 96.dp
 ) {
     OutlinedTextField(
         value = value,

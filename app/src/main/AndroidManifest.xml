@@ -17,6 +17,14 @@
     <!-- Downloading to public Music folder on Android 9 and below -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- Package visibility (Android 11+): avatar cropping uses the system crop intent. -->
+    <queries>
+        <intent>
+            <action android:name="com.android.camera.action.CROP" />
+            <data android:mimeType="image/*" />
+        </intent>
+    </queries>
+
     <application android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true"
@@ -25,7 +33,8 @@
         android:theme="@style/Theme.LRadio"
         android:networkSecurityConfig="@xml/network_security_config"
         android:usesCleartextTraffic="true"
-        android:enableOnBackInvokedCallback="true">
+        android:enableOnBackInvokedCallback="true"
+        tools:ignore="UnusedAttribute">
 
         <activity
             android:name=".MainActivity"
@@ -40,20 +49,27 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="lradio.in" android:pathPrefix="/new/index.php" />
-                <data android:scheme="http" android:host="lradio.in" android:pathPrefix="/new/index.php" />
+                <data android:host="lradio.in" />
+                <data android:pathPrefix="/new/index.php" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
             </intent-filter>
         </activity>
 
         <service
             android:name=".RadioService"
             android:exported="true"
-            android:foregroundServiceType="mediaPlayback" android:permission="">
+            android:foregroundServiceType="mediaPlayback"
+            android:permission=""
+            tools:ignore="ExportedService">
             <intent-filter>
                 <!-- Media3 library browsing (Android Auto compatible). -->
                 <action android:name="androidx.media3.session.MediaLibraryService" />
                 <!-- Legacy action used by some media controllers / Auto stacks. -->
                 <action android:name="android.media.browse.MediaBrowserService" />
+                <!-- Voice / media search: "play <station> on Luga Radio". -->
+                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </service>
 

@@ -208,8 +208,8 @@ fun SiteHeroPanel(
 /** Site hero eyebrow: glowing orange dot + "ON AIR · CYPRUS". */
 @Composable
 fun SiteHeroEyebrow(
-    text: String = "ON AIR \u00B7 CYPRUS",
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    text: String = "ON AIR \u00B7 CYPRUS"
 ) {
     Row(
         modifier = modifier,
@@ -264,7 +264,7 @@ fun SitePillBadge(text: String, modifier: Modifier = Modifier) {
 
 /** Site "LIVE" chip (.live-chip): 5 dp orange dot + LIVE. */
 @Composable
-fun SiteLiveChip(text: String = "LIVE", modifier: Modifier = Modifier) {
+fun SiteLiveChip(modifier: Modifier = Modifier, text: String = "LIVE") {
     val shape = RoundedCornerShape(20.dp)
     Row(
         modifier = modifier

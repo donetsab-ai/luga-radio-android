@@ -2,6 +2,7 @@ package lradio.app.screens
 
 import android.net.Uri
 import android.widget.Toast
+import java.util.Locale
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -187,5 +188,5 @@ fun formatTrackMs(ms: Long): String {
     val totalSec = (ms / 1000).coerceAtLeast(0)
     val m = totalSec / 60
     val s = totalSec % 60
-    return String.format("%d:%02d", m, s)
+    return String.format(Locale.US, "%d:%02d", m, s)
 }

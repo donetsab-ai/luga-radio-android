@@ -2,6 +2,9 @@
 
 package lradio.app.screens
 
+import android.annotation.SuppressLint
+import android.os.Build
+
 import android.content.res.Configuration
 import android.content.Intent
 import androidx.compose.foundation.border
@@ -478,6 +481,10 @@ private fun styleToIcon(style: String?): androidx.compose.ui.graphics.vector.Ima
 
 private fun mainHasInternet(context: Context): Boolean {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
+        @Suppress("DEPRECATION")
+        return cm.activeNetworkInfo?.isConnected == true
+    }
     val network = cm.activeNetwork ?: return false
     val caps = cm.getNetworkCapabilities(network) ?: return false
     return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
@@ -1875,6 +1882,7 @@ private fun MiniIconActionButton(
     }
 }
 
+@SuppressLint("FrequentlyChangedStateReadInComposition")
 @Composable
 private fun LazyColumnScrollbar(
     state: LazyListState,

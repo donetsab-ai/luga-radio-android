@@ -28,7 +28,6 @@
 
     <!-- Ð¦Ð²ÐµÑ‚ Ñ‚ÐµÐºÑÑ‚Ð° Ð½Ð° primary/secondary -->
     <color name="on_primary">#FFFFFF</color>
-    <color name="on_secondary">#000000</color>
 
     <!-- =========================
          Ð”Ð¾Ð¿. Ñ†Ð²ÐµÑ‚Ð° Ð´Ð»Ñ Ð¼ÐµÐ½ÑŽ/Ð±Ð°Ñ€Ð¾Ð²
@@ -49,8 +48,6 @@
     <color name="drawer_item_selected_icon">#FFFFFF</color>
 
     <!-- TopAppBar -->
-    <color name="topbar_background">#9D0101</color>
-    <color name="topbar_title">#FFFFFF</color>
     <color name="topbar_icon">#FFFFFF</color>
 
     <!-- =========================
@@ -70,10 +67,8 @@
          ÐŸÑ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ñ‹Ðµ Ñ„Ð¾Ð½Ñ‹ Ð¼ÐµÐ½ÑŽ (10%)
          ========================= -->
     <!-- 10% opacity = 1A -->
-    <color name="menu_overlay_10">#1A000000</color>
 
     <!-- 15% opacity = 26 -->
-    <color name="menu_overlay_15">#26000000</color>
 
     <!-- =========================
          Ð“Ñ€Ð°Ð´Ð¸ÐµÐ½Ñ‚ Ð´Ð»Ñ top bar (Ð»Ð¾Ð³Ð¾Ñ‚Ð¸Ð¿ + Ð¼ÐµÐ½ÑŽ)
@@ -83,7 +78,6 @@
 
 
     <!-- ÐŸÑ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ð¾ÑÑ‚ÑŒ Ð¼ÐµÐ½ÑŽ 80% -->
-    <color name="menu_overlay_80">@color/menu_overlay_base</color>
 
     <!-- Ð•Ð´Ð¸Ð½Ð°Ñ Ð½Ð°ÑÑ‚Ñ€Ð¾Ð¹ÐºÐ° Ð¿Ñ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ð¾ÑÑ‚Ð¸ Ð¼ÐµÐ½ÑŽ (Ð¼ÐµÐ½ÑÐ¹ Ð¢ÐžÐ›Ð¬ÐšÐž ÑÑ‚Ð¾ Ð·Ð½Ð°Ñ‡ÐµÐ½Ð¸Ðµ) -->
     <color name="menu_overlay_base">#80000000</color>

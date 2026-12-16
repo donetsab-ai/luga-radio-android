@@ -248,7 +248,6 @@ fun MainBattleWidget(
 private fun BattleTrackCard(
     label: String,
     track: BattleTrack,
-    coverUrl: String? = null,
     leading: String,
     voted: Boolean,
     voteEnabled: Boolean,
@@ -256,7 +255,8 @@ private fun BattleTrackCard(
     isSelected: Boolean,
     onVote: () -> Unit,
     onOpen: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    coverUrl: String? = null
 ) {
     val shape = RoundedCornerShape(9.dp)
     Column(

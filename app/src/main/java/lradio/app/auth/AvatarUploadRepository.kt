@@ -81,9 +81,9 @@ object AvatarUploadRepository {
                     json.has("success") -> json.optBoolean("success", code in 200..299)
                     else -> code in 200..299
                 }
-				// org.json's optString defaultValue is non-null; treat blank as "no error"
-				val err = json.optString("error").takeIf { it.isNotBlank() }
-					?: json.optString("message").takeIf { it.isNotBlank() }
+                // org.json's optString defaultValue is non-null; treat blank as "no error"
+                val err = json.optString("error").takeIf { it.isNotBlank() }
+                    ?: json.optString("message").takeIf { it.isNotBlank() }
                 UploadAvatarResult(ok = ok, error = if (ok) null else (err ?: "upload_failed"))
             } catch (_: Exception) {
                 UploadAvatarResult(ok = code in 200..299, error = if (code in 200..299) null else "upload_failed")

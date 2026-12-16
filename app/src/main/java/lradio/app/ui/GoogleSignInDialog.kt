@@ -43,7 +43,7 @@ import androidx.compose.ui.window.Dialog
  * WebChromeClient creates a child WebView layered over the main one and removes it again when
  * Google closes the popup.
  */
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "WebViewClientOnReceivedSslError")
 @Composable
 fun GoogleSignInDialog(
     clientId: String,
@@ -97,7 +97,13 @@ fun GoogleSignInDialog(
                                 sslHandler: android.webkit.SslErrorHandler?,
                                 error: android.net.http.SslError?
                             ) {
-                                sslHandler?.proceed()
+                                // Some devices have a reduced trust store (lradio.in HTTPS already
+                                // fails there), so accept the chain and keep loading Google's script.
+                                if (sslHandler == null) {
+                                    super.onReceivedSslError(view, null, error)
+                                } else {
+                                    sslHandler.proceed()
+                                }
                             }
                         }
                     }

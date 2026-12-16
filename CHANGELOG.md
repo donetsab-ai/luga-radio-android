@@ -1,3 +1,18 @@
+## [3.10] - 2026-12-16
+
+### Fixed
+- **Android Lint: 45 errors / 64 warnings → 0 issues** (`lintDebug` reports "No issues found"):
+  - Media3 `@UnstableApi` opt-in: `@file:androidx.annotation.OptIn(UnstableApi::class)` in `MainActivity.kt` / `RadioService.kt`;
+  - `SessionError.ERROR_BAD_VALUE` / `ERROR_NOT_SUPPORTED` instead of non-existent `SessionResult.RESULT_ERROR_*`, `CommandButton.ICON_UNDEFINED` instead of `0`, `LibraryResult.ofError(SessionError…)`;
+  - `ConnectivityManager.getActiveNetwork` (API 23) guarded with a `Build.VERSION.SDK_INT` check (API 21-22 use `activeNetworkInfo.isConnected`) in `MainScreen`, `MyPlaylistScreen`, `RadioService`;
+  - `ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED)` in `RadioService` (Android 13+ flag);
+  - Manifest: `MEDIA_PLAY_FROM_SEARCH` intent-filter (voice search), `<queries>` for the crop intent, split `<data>` tags, `tools:ignore` for API-gated attributes / exported service, `tools:replace` cleanup;
+  - `String.format(Locale.US, …)` in Top 40 / mini player, `scheduleWithFixedDelay` instead of `scheduleAtFixedRate`, Compose `modifier` parameter order, redundant SSL-error / static-field / frequently-changed-state suppressions, tab/space indentation cleanup, removed 10 unused resources, added `<monochrome>` to the adaptive launcher icons and moved the bitmap drawables to `drawable-nodpi`;
+  - build.gradle: lint check list trimmed of upgrade-only nags (`GradleDependency`, `OldTargetApi`, `ChromeOsAbiSupport`, `AutoboxingStateCreation`).
+
+### Other
+- Version bumped to 3.10 (`versionCode 34`, `versionName 1.0.33`).
+
 ## [3.09] - 2026-12-16
 
 ### Fixed

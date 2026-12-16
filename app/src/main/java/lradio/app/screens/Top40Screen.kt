@@ -1,5 +1,7 @@
 package lradio.app.screens
 
+import android.annotation.SuppressLint
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import lradio.app.R
+import java.util.Locale
 import lradio.app.network.Top40Repository
 import lradio.app.network.ArtworkRepository
 import lradio.app.network.TrackBaseRepository
@@ -140,7 +143,7 @@ fun Top40Screen(
             itemsIndexed(top40.entries) { idx, entry ->
                 val (artist, title) = splitArtistTitle(entry.rawTitle)
                 val row = PlayedTrack(
-                    time = String.format("%02d", idx + 1),
+                    time = String.format(Locale.US, "%02d", idx + 1),
                     artist = artist,
                     title = title,
                     picture = null
@@ -641,6 +644,7 @@ private fun Top40PlayedTrackRow(
     }
 }
 
+@SuppressLint("FrequentlyChangedStateReadInComposition")
 @Composable
 private fun LazyColumnScrollbar(
     state: LazyListState,
@@ -1101,7 +1105,7 @@ private fun formatMs(ms: Long): String {
     val totalSec = (ms / 1000).coerceAtLeast(0)
     val m = totalSec / 60
     val s = totalSec % 60
-    return String.format("%d:%02d", m, s)
+    return String.format(Locale.US, "%d:%02d", m, s)
 }
 
 // NOTE: artwork lookup moved to lradio.app.network.ArtworkRepository
