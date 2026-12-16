@@ -72,6 +72,30 @@ object AdminApi {
         bearer = token
     )
 
+    /**
+     * Track comments moderation (site uses comments_api.php?admin=1, not admin_tools.php):
+     *  GET  -> list of tracks with their comments
+     *  POST -> {action: "admin_edit"|"admin_delete", hash, id, text}
+     */
+    suspend fun getCommentsAdmin(context: Context, token: String): SiteApi.JsonResponse = SiteApi.getJson(
+        context,
+        "comments_api.php?admin=1",
+        bearer = token,
+        useRoot = true
+    )
+
+    suspend fun postCommentAdmin(
+        context: Context,
+        body: JSONObject,
+        token: String
+    ): SiteApi.JsonResponse = SiteApi.postJson(
+        context,
+        "comments_api.php?admin=1",
+        body,
+        bearer = token,
+        useRoot = true
+    )
+
     suspend fun getStats(context: Context, days: Int, token: String): SiteApi.JsonResponse =
         SiteApi.getJson(context, "admin_stats.php?days=$days", bearer = token)
 

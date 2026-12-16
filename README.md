@@ -1,3 +1,11 @@
+## Version 3.02 (2026-12-16)
+- Admin → Mailing rebuilt like the site: recipients + "Send to all" + filter, subject, HTML editor with toolbar (B/I/U/Link/Image/emoji), preview, "Send test to me", batched Send loop with per-address log.
+- Admin → Guest DJs: filters (status counts, genre, search), detail screen with status buttons, links, artwork, editable submission, notes, public DJ profile and publish-mix blocks.
+- Admin → Track Battles: battle editor + battles list (edit/activate/cancel/delete) + nominations queue (approve/shortlist/reject/restore/add/delete, search, filters, sort).
+- Admin → Track base: counters, search/filter, sortable columns with pager, activate/deactivate, Update Base / Update podcast.
+- Admin → Track comments switched to comments_api.php?admin=1 with emoji/GIF rendering, inline edit and delete; proposals show cover previews + badges; auto-find covers shows stat cards and progress; live counter mode descriptions.
+- Version bumped to 3.02 (`versionCode 26`, `versionName 1.0.25`).
+
 ## Version 3.01 (2026-12-16)
 - Admin → Users: opaque user dialog card + interactive avatar cropper (pinch zoom, drag to centre, Center reset, 512 px JPEG upload).
 - Admin → Air Schedule rebuilt like the site: days with counts, expandable show cards (logo/time/title/author, day chips, time, title, DJ, Week 1–4, description, Change logo with crop, Save/Delete) + "+ Add show on <Day>".

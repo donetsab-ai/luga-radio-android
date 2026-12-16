@@ -45,12 +45,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import lradio.app.network.AdminApi
 import lradio.app.network.SiteApi
@@ -477,74 +479,6 @@ private fun AdminUsersSection(token: String, currentUsername: String?) {
 }
 
 @Composable
-private fun AdminCommentsSection(token: String) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var tracks by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var status by remember { mutableStateOf("") }
-    var reload by remember { mutableStateOf(0) }
-
-    LaunchedEffect(reload) {
-        loading = true
-        val res = runCatching { AdminApi.getTools(context, "comments", token = token) }.getOrNull()
-        val j = res?.json
-        if (res == null || j == null || !j.optBoolean("ok", false)) {
-            status = res?.let { AdminApi.errorMessage(it) } ?: "Failed to load comments"
-        } else {
-            tracks = j.optJSONArray("tracks").objects()
-        }
-        loading = false
-    }
-
-    fun delete(hash: String, id: String) {
-        scope.launch {
-            val body = JSONObject().put("action", "admin_delete").put("hash", hash).put("id", id)
-            val res = runCatching { AdminApi.postTools(context, body, token) }.getOrNull()
-            val j = res?.json
-            if (res == null || j == null || !j.optBoolean("ok", false)) {
-                status = res?.let { AdminApi.errorMessage(it) } ?: "Request failed"
-            } else {
-                status = "Comment deleted"
-                reload++
-            }
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        AdminPanel("Track comments") {
-            if (loading) AdminLoaderText()
-            AdminStatusText(status)
-            tracks.forEach { t ->
-                val trackName = t.optString("track")
-                val hash = t.optString("hash")
-                Text(
-                    text = trackName,
-                    color = Color(0xFFF97519),
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-                t.optJSONArray("comments").objects().reversed().forEach { c ->
-                    AdminRow(
-                        title = c.optString("user"),
-                        subtitle = c.optString("text")
-                    ) {
-                        AdminButton("Delete", danger = true) {
-                            delete(hash, c.optString("id"))
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-    }
-}
-
-@Composable
 private fun AdminLiveSection(token: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -580,11 +514,15 @@ private fun AdminLiveSection(token: String) {
         AdminPanel("Live listener counter") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
+            AdminFootnote(
+                "Number of connected listeners in the player area of the main page, with the change " +
+                    "against an hour ago. Data comes from the listener sampler."
+            )
             listOf(
-                "off" to "Off",
-                "admins" to "Admins only",
-                "all" to "Everyone"
-            ).forEach { (value, label) ->
+                Triple("off", "Off", "The counter is hidden for everyone."),
+                Triple("admins", "Admins only", "Visible only to signed-in administrators."),
+                Triple("all", "Everyone", "Visible to every visitor, guests included.")
+            ).forEach { (value, label, hint) ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -593,7 +531,21 @@ private fun AdminLiveSection(token: String) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioButton(selected = mode == value, onClick = { if (mode != value) saveMode(value) })
-                    Text(text = label, color = Color.White, fontSize = 12.sp, lineHeight = 15.sp)
+                    Column {
+                        Text(
+                            text = label,
+                            color = Color.White,
+                            fontSize = 12.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = hint,
+                            color = Color(0xFFC0B4B1),
+                            fontSize = 10.sp,
+                            lineHeight = 13.sp
+                        )
+                    }
                 }
             }
         }
@@ -639,209 +591,6 @@ private fun AdminIpSection(token: String) {
                         title = e.optString("ip"),
                         subtitle = "${e.optInt("connections", 0)} connection(s)"
                     )
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-    }
-}
-
-@Composable
-private fun AdminBattlesSection(token: String) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var battles by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var status by remember { mutableStateOf("") }
-    var reload by remember { mutableStateOf(0) }
-
-    LaunchedEffect(reload) {
-        loading = true
-        val res = runCatching { AdminApi.getTools(context, "track_battles", token = token) }.getOrNull()
-        val j = res?.json
-        if (res == null || j == null || !j.optBoolean("ok", false)) {
-            status = res?.let { AdminApi.errorMessage(it) } ?: "Failed to load battles"
-        } else {
-            battles = j.optJSONArray("battles").objects()
-        }
-        loading = false
-    }
-
-    fun action(body: JSONObject, ok: String) {
-        scope.launch {
-            val res = runCatching { AdminApi.postTools(context, body, token) }.getOrNull()
-            val j = res?.json
-            if (res == null || j == null || !j.optBoolean("ok", false)) {
-                status = res?.let { AdminApi.errorMessage(it) } ?: "Request failed"
-            } else {
-                status = ok
-                reload++
-            }
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        AdminPanel("Track Battles") {
-            if (loading) AdminLoaderText()
-            AdminStatusText(status)
-            AdminButton("Generate random battle") {
-                action(JSONObject().put("action", "battle_generate"), "Random battle generated")
-            }
-            Spacer(Modifier.height(6.dp))
-            battles.forEach { b ->
-                val id = b.optString("battle_id").ifBlank { b.optString("id") }
-                val st = b.optString("status").lowercase()
-                AdminRow(
-                    title = b.optString("title").ifBlank { id },
-                    subtitle = "${b.optString("date")} \u00B7 ${b.optString("status")}"
-                ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (st != "active") {
-                            AdminButton("Activate") {
-                                action(
-                                    JSONObject().put("action", "battle_activate").put("id", id),
-                                    "Battle activated"
-                                )
-                            }
-                        }
-                        if (st == "active") {
-                            AdminButton("Cancel", danger = true) {
-                                action(
-                                    JSONObject().put("action", "battle_cancel").put("id", id),
-                                    "Battle cancelled"
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-    }
-}
-
-@Composable
-private fun AdminGuestSection(token: String) {
-    val context = LocalContext.current
-    var items by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var loading by remember { mutableStateOf(true) }
-    var status by remember { mutableStateOf("") }
-
-    LaunchedEffect(Unit) {
-        loading = true
-        val res = runCatching { AdminApi.getTools(context, "guest_submissions", token = token) }.getOrNull()
-        val j = res?.json
-        if (res == null || j == null || !j.optBoolean("ok", false)) {
-            status = res?.let { AdminApi.errorMessage(it) } ?: "Failed to load submissions"
-        } else {
-            items = j.optJSONArray("items").objects().ifEmpty { j.optJSONArray("submissions").objects() }
-        }
-        loading = false
-    }
-
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        AdminPanel("Guest DJ submissions") {
-            if (loading) AdminLoaderText()
-            AdminStatusText(status)
-            if (!loading && items.isEmpty()) AdminLoaderText("No submissions yet.")
-            items.forEach { g ->
-                val name = listOf(
-                    g.optString("dj_name"),
-                    g.optString("name"),
-                    g.optString("title"),
-                    g.optString("email")
-                ).firstOrNull { it.isNotBlank() }.orEmpty()
-                AdminRow(
-                    title = name.ifBlank { "Submission" },
-                    subtitle = listOf(g.optString("status"), g.optString("genre"), g.optString("created_at"))
-                        .filter { it.isNotBlank() }
-                        .joinToString(" \u00B7 ")
-                )
-            }
-        }
-        Spacer(Modifier.height(10.dp))
-    }
-}
-
-@Composable
-private fun AdminTracksSection(token: String) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var tracks by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
-    var total by remember { mutableStateOf(0) }
-    var loading by remember { mutableStateOf(true) }
-    var status by remember { mutableStateOf("") }
-    var reload by remember { mutableStateOf(0) }
-    var query by remember { mutableStateOf("") }
-    var filter by remember { mutableStateOf("all") }
-
-    LaunchedEffect(reload, filter) {
-        loading = true
-        val q = "&filter=$filter&sort=name&dir=asc&offset=0&q=${SiteApi.enc(query.trim())}"
-        val res = runCatching { AdminApi.getTools(context, "tracks", q, token = token) }.getOrNull()
-        val j = res?.json
-        if (res == null || j == null || !j.optBoolean("ok", false)) {
-            status = res?.let { AdminApi.errorMessage(it) } ?: "Failed to load track base"
-        } else {
-            tracks = j.optJSONArray("tracks").objects()
-            total = j.optInt("total", tracks.size)
-        }
-        loading = false
-    }
-
-    fun action(body: JSONObject, ok: String) {
-        scope.launch {
-            val res = runCatching { AdminApi.postTools(context, body, token) }.getOrNull()
-            val j = res?.json
-            if (res == null || j == null || !j.optBoolean("ok", false)) {
-                status = res?.let { AdminApi.errorMessage(it) } ?: "Request failed"
-            } else {
-                status = ok
-                reload++
-            }
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        AdminPanel("Track base") {
-            if (loading) AdminLoaderText()
-            AdminStatusText(status)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AdminButton("Update Base") {
-                    action(JSONObject().put("action", "scan_tracks"), "Track base rescanned")
-                }
-                AdminButton("Update podcast") {
-                    action(JSONObject().put("action", "scan_podcasts"), "Podcast base rescanned")
-                }
-            }
-            AdminField(query, { query = it }, "Search (artist or title)")
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("all" to "All", "active" to "Active", "inactive" to "Inactive").forEach { (id, label) ->
-                    AdminButton(if (id == filter) "[$label]" else label) {
-                        filter = id
-                        reload++
-                    }
-                }
-            }
-            Text(
-                text = "Showing ${tracks.size} of $total track(s)",
-                color = Color(0xFFC0B4B1),
-                fontSize = 11.sp,
-                modifier = Modifier.padding(vertical = 4.dp)
-            )
-            tracks.take(120).forEach { t ->
-                val name = t.optString("name")
-                val active = t.optInt("active", 1) == 1 || t.optBoolean("active", false)
-                AdminRow(
-                    title = name,
-                    subtitle = "${t.optString("style")} \u00B7 ${if (active) "active" else "inactive"}"
-                ) {
-                    AdminButton(if (active) "Disable" else "Enable", danger = active) {
-                        action(
-                            JSONObject().put("action", "track_state").put("name", name).put("active", if (active) 0 else 1),
-                            "Track updated: $name"
-                        )
-                    }
                 }
             }
         }
@@ -960,26 +709,57 @@ private fun AdminProposalsSection(token: String) {
         AdminPanel("Cover proposals") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("pending", "approved", "rejected", "all").forEach { f ->
-                    AdminButton(if (f == filter) "[$f]" else f) {
-                        filter = f
-                        reload++
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                listOf("pending" to "Pending", "approved" to "Approved", "rejected" to "Rejected", "all" to "All")
+                    .forEach { (f, label) ->
+                        AdminFilterChip(label, filter == f) {
+                            filter = f
+                            reload++
+                        }
                     }
-                }
             }
             Spacer(Modifier.height(4.dp))
             if (!loading && proposals.isEmpty()) AdminLoaderText("No proposals found.")
             proposals.take(80).forEach { p ->
                 val id = p.optString("proposal_id").ifBlank { p.optString("id") }
+                val pStatus = p.optString("status")
+                val trackName = p.optString("track").ifBlank { p.optString("name").ifBlank { "Proposal" } }
+                val user = p.optString("username").ifBlank { p.optString("user") }
+                val whenText = formatAdminDate(p.optLong("timestamp", 0L))
                 AdminRow(
-                    title = p.optString("track").ifBlank { p.optString("name").ifBlank { "Proposal" } },
-                    subtitle = listOf(p.optString("user"), p.optString("status")).filter { it.isNotBlank() }.joinToString(" \u00B7 ")
+                    title = trackName.replace(Regex("(?i)\\.mp3$"), ""),
+                    subtitle = listOf(
+                        if (user.isNotBlank()) "by $user" else "",
+                        whenText,
+                        pStatus.uppercase()
+                    ).filter { it.isNotBlank() }.joinToString(" \u00B7 ")
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        AdminButton("Approve") { decide("proposal_approve", id, "Proposal approved") }
-                        AdminButton("Reject", danger = true) { decide("proposal_reject", id, "Proposal rejected") }
+                    if (pStatus.lowercase() == "pending") {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            AdminButton("Approve") {
+                                decide("proposal_approve", id, "Cover approved and applied to the track.")
+                            }
+                            AdminButton("Reject", danger = true) {
+                                decide("proposal_reject", id, "Cover proposal rejected.")
+                            }
+                        }
                     }
+                }
+                val coverUrl = p.optString("url")
+                if (coverUrl.isNotBlank()) {
+                    Spacer(Modifier.height(4.dp))
+                    AsyncImage(
+                        model = SiteApi.siteAbsoluteUrl(coverUrl),
+                        contentDescription = "Proposed cover",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(96.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                    )
                 }
             }
         }
@@ -1006,75 +786,98 @@ private fun adminJsonSummary(j: JSONObject?): String {
 private fun AdminCoverFinderSection(token: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var info by remember { mutableStateOf("") }
+    var stats by remember { mutableStateOf<JSONObject?>(null) }
+    var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var progressText by remember { mutableStateOf("") }
 
-    fun call(actionQuery: String) {
-        if (busy) return
-        busy = true
+    fun loadStats() {
         scope.launch {
-            val res = runCatching { AdminApi.getTools(context, "cover_finder", actionQuery, token = token) }.getOrNull()
-            info = if (res == null) "Request failed" else if (res.isOk()) adminJsonSummary(res.json) else AdminApi.errorMessage(res)
-            busy = false
+            val res = runCatching { AdminApi.getTools(context, "cover_finder", "&action=stats", token = token) }.getOrNull()
+            val j = res?.json
+            if (res == null || j == null || !j.optBoolean("ok", false)) {
+                status = res?.let { AdminApi.errorMessage(it) } ?: "Could not load statistics."
+            } else {
+                stats = j.optJSONObject("stats")
+            }
         }
     }
 
-    LaunchedEffect(Unit) { call("&action=stats") }
+    fun startSearch() {
+        if (busy) return
+        busy = true
+        status = "Searching\u2026"
+        progressText = ""
+        scope.launch {
+            var processedTotal = 0
+            var foundTotal = 0
+            var after = ""
+            while (true) {
+                val q = "&action=find&limit=3" + if (after.isNotBlank()) "&after=${SiteApi.enc(after)}" else ""
+                val res = runCatching { AdminApi.getTools(context, "cover_finder", q, token = token) }.getOrNull()
+                val j = res?.json
+                if (res == null || !res.isOk() || j == null) {
+                    status = "Search failed: " + (res?.let { AdminApi.errorMessage(it) } ?: "error")
+                    busy = false
+                    return@launch
+                }
+                val result = j.optJSONObject("result")
+                processedTotal += result?.optInt("processed", 0) ?: 0
+                foundTotal += result?.optInt("found", 0) ?: 0
+                val remaining = result?.optInt("remaining", 0) ?: 0
+                progressText = "$processedTotal processed \u00B7 $foundTotal found \u00B7 $remaining left"
+                val done = result?.optBoolean("done", true) ?: true
+                val next = result?.optString("next").orEmpty()
+                if (done || next.isBlank()) break
+                after = next
+                kotlinx.coroutines.delay(400)
+            }
+            status = "Search complete. Found $foundTotal cover(s). $progressText"
+            busy = false
+            loadStats()
+        }
+    }
+
+    LaunchedEffect(Unit) { loadStats() }
 
     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         AdminPanel("Auto-find covers") {
-            AdminStatusText(info)
-            if (busy) AdminLoaderText("Working\u2026")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AdminButton("Refresh stats") { call("&action=stats") }
-                AdminButton("Start search") { call("&action=find&limit=3") }
-            }
-            Text(
-                text = "Searches iTunes / Deezer / Cover Art Archive for tracks without a cover and stores the best match locally.",
-                color = Color(0xFFC0B4B1),
-                fontSize = 11.sp,
-                lineHeight = 14.sp,
-                modifier = Modifier.padding(top = 6.dp)
-            )
-        }
-        Spacer(Modifier.height(10.dp))
-    }
-}
-
-@Composable
-private fun AdminMailSection(token: String) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var subject by remember { mutableStateOf("") }
-    var message by remember { mutableStateOf("") }
-    var status by remember { mutableStateOf("") }
-    var sending by remember { mutableStateOf(false) }
-
-    fun send() {
-        if (sending) return
-        sending = true
-        scope.launch {
-            val body = JSONObject()
-                .put("subject", subject.trim())
-                .put("html", message)
-                .put("all", true)
-                .put("recipients", JSONArray())
-                .put("offset", 0)
-            val res = runCatching { AdminApi.postMail(context, "send", body, token) }.getOrNull()
-            status = if (res == null) "Send failed"
-            else if (res.isOk()) "Sent: " + adminJsonSummary(res.json)
-            else AdminApi.errorMessage(res)
-            sending = false
-        }
-    }
-
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        AdminPanel("E-mail broadcast") {
             AdminStatusText(status)
-            if (sending) AdminLoaderText("Sending\u2026")
-            AdminField(subject, { subject = it }, "Subject")
-            AdminField(message, { message = it }, "Message (text or HTML)")
-            AdminButton("Send to all", enabled = subject.isNotBlank() && message.isNotBlank()) { send() }
+            val s = stats
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AdminStatCard("Total tracks", s?.optInt("total_tracks", 0) ?: 0, Modifier.weight(1f))
+                AdminStatCard("Covers found", s?.optInt("covers_found", 0) ?: 0, Modifier.weight(1f))
+                AdminStatCard("Missing covers", s?.optInt("missing", 0) ?: 0, Modifier.weight(1f))
+                AdminStatCard("Coverage %", s?.optInt("coverage_percent", 0) ?: 0, Modifier.weight(1f))
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                AdminButton(text = if (busy) "Searching\u2026" else "Start search", enabled = !busy) { startSearch() }
+                Text(
+                    text = "Refresh stats",
+                    color = Color(0xFFF97519),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable(enabled = !busy) { loadStats() }
+                )
+            }
+            if (progressText.isNotBlank()) {
+                Text(
+                    text = progressText,
+                    color = Color(0xFFC0B4B1),
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp
+                )
+            }
+            AdminFootnote(
+                "Automatically searches iTunes, Deezer and Cover Art Archive (MusicBrainz) for tracks " +
+                    "that are missing a cover and stores the best match locally."
+            )
         }
         Spacer(Modifier.height(10.dp))
     }

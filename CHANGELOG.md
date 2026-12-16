@@ -1,3 +1,18 @@
+## [3.02] - 2026-12-16
+
+### Added
+- Admin → **Mailing** rebuilt like the web admin (`screens/AdminMailSection.kt`): recipient list with "Send to all (N)" + filter, counter "N selected", subject, formatting toolbar (B / I / U / Link / Image / emoji), HTML message editor, preview, **Send test to me** (`action=test`) and batched **Send** (8 addresses per request, loop until `done`) with per-address log (✓ / ✗). Image upload goes through `admin_mail.php?action=image` (base64 data URI) and is inserted as an absolute link, like the site.
+- Admin → **Guest DJs** (`screens/AdminGuestSection.kt`): list with status chips + counts, genre filter and search; detail screen with status buttons (Pending / Under Review / Approve / Reject → `gdj_status`), "Open mix link", "Email template" (mailto), submitted artwork preview, editable submission form (name, email, country, title, genre, duration, mix URL, description, tracklist, socials → `gdj_update`), internal notes + "Add note" (`gdj_note`), **Public DJ profile** block (name, country, bio, genres, use image, public → `gdj_profile_save`) and **Publish mix** block (title, description, tracklist, audio URL + confirmations, external link, cover → `gdj_publish` / `gdj_unpublish`).
+- Admin → **Track Battles** (`screens/AdminBattlesSection.kt`): note + "Generate random battle", battle editor (title, Track A/B with catalogue quick-pick search, start/end Nicosia time, Draft / Schedule) → `battle_save`, battles list with votes/percentages/leader and Edit / Activate / Cancel / Delete actions, plus the **Track Nominations** queue with search, status and sort chips and Approve / Shortlist / Reject / Restore / Add-to-battle / Delete actions (`nomination_*`).
+- Admin → **Track base** (`screens/AdminTracksSection.kt`): active/inactive counters, search + status filter, sortable columns (Track / Genre / Likes / Added / Status) with paging (Prev / "x–y of total" / Next), Activate/Deactivate per track, "Update Base" and "Update podcast" with the list of added files in the status line.
+- Admin → **Track comments** (`screens/AdminCommentsSection.kt`): switched to the site endpoint `comments_api.php?admin=1`, chat-like rows with avatars and the chat's emoji/GIF renderer, inline edit (`admin_edit`) and delete with confirmation (`admin_delete`).
+- Admin → **Cover proposals**: status badges, timestamps, proposed cover previews and Approve/Reject only for pending items.
+- Admin → **Auto-find covers**: 4 stat cards (total / covers found / missing / coverage %), Start search loop (`action=find&limit=3&after=…`) with live progress and "Refresh stats".
+- Admin → **Live counter**: site descriptions for each mode.
+
+### Other
+- Version bumped to 3.02 (`versionCode 26`, `versionName 1.0.25`).
+
 ## [3.01] - 2026-12-16
 
 ### Added
