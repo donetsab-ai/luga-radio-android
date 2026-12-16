@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Ð¦Ð²ÐµÑ‚Ð° Ð¿Ñ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ñ (Ð²Ñ‹Ð½ÐµÑÐµÐ½Ð¾ ÑÑŽÐ´Ð°, Ñ‡Ñ‚Ð¾Ð±Ñ‹ Ð¼Ð¾Ð¶Ð½Ð¾ Ð±Ñ‹Ð»Ð¾ Ð±Ñ‹ÑÑ‚Ñ€Ð¾ Ð¿Ð¾Ð´Ð±Ð¸Ñ€Ð°Ñ‚ÑŒ/Ð¼ÐµÐ½ÑÑ‚ÑŒ)
+      ===============================================================
+      Ð ÐµÐºÐ¾Ð¼ÐµÐ½Ð´Ð°Ñ†Ð¸Ñ: Ð¼ÐµÐ½ÑÐ¹ Ð·Ð½Ð°Ñ‡ÐµÐ½Ð¸Ñ HEX Ð½Ð¸Ð¶Ðµ, Ð° ÐºÐ¾Ð´ Ñ‚Ñ€Ð¾Ð³Ð°Ñ‚ÑŒ Ð½Ðµ Ð½ÑƒÐ¶Ð½Ð¾.
+    -->
+
+    <!-- ÐžÑÐ½Ð¾Ð²Ð½Ð¾Ð¹ Ñ„Ð¾Ð½ ÑÐºÑ€Ð°Ð½Ð¾Ð² (Ð¿Ñ€Ð¸Ð¼ÐµÑ€: Ð¾Ð±Ñ‰Ð¸Ð¹ Ñ„Ð¾Ð½ Ð¿Ñ€Ð¸Ð»Ð¾Ð¶ÐµÐ½Ð¸Ñ) -->
+    <color name="app_background">#A51A1A</color>
+
+    <!-- Ð¤Ð¾Ð½ Ð¾ÑÐ½Ð¾Ð²Ð½Ð¾Ð³Ð¾ Ð¼ÐµÐ½ÑŽ / Ð½Ð°Ð²Ð¸Ð³Ð°Ñ†Ð¸Ð¸ (ÐµÑÐ»Ð¸ Ð¸ÑÐ¿Ð¾Ð»ÑŒÐ·ÑƒÐµÑ‚ÑÑ Ð¾Ñ‚Ð´ÐµÐ»ÑŒÐ½Ð¾) -->
+    <color name="menu_background">#1E1E1E</color>
+
+    <!-- Ð¦Ð²ÐµÑ‚ ÑÑ‚Ð°Ñ‚ÑƒÑ-Ð±Ð°Ñ€Ð° (Status Bar). Ð”Ð¾Ð»Ð¶ÐµÐ½ Ð±Ñ‹Ñ‚ÑŒ Ñ‚ÐµÐ¼Ð½Ñ‹Ð¼, Ñ‡Ñ‚Ð¾Ð±Ñ‹ Ð¸ÐºÐ¾Ð½ÐºÐ¸ Ð±Ñ‹Ð»Ð¸ ÑÐ²ÐµÑ‚Ð»Ñ‹Ðµ -->
+    <color name="status_bar">#9D0101</color>
+
+    <!-- Ð¦Ð²ÐµÑ‚ Ð½Ð¸Ð¶Ð½ÐµÐ¹ Ð¿Ð°Ð½ÐµÐ»Ð¸ Ð½Ð°Ð²Ð¸Ð³Ð°Ñ†Ð¸Ð¸ (Navigation Bar) -->
+    <color name="navigation_bar">#121212</color>
+
+    <!-- ÐžÑÐ½Ð¾Ð²Ð½Ñ‹Ðµ Ð°ÐºÑ†ÐµÐ½Ñ‚Ð½Ñ‹Ðµ Ñ†Ð²ÐµÑ‚Ð° UI -->
+    <color name="primary">#F97519</color>
+    <color name="secondary">#9D0101</color>
+
+    <!-- Ð¦Ð²ÐµÑ‚Ð° Ñ‚ÐµÐºÑÑ‚Ð° -->
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#FFFFFF</color>
+
+    <!-- Ð¦Ð²ÐµÑ‚ Ñ‚ÐµÐºÑÑ‚Ð° Ð½Ð° primary/secondary -->
+    <color name="on_primary">#FFFFFF</color>
+    <color name="on_secondary">#000000</color>
+
+    <!-- =========================
+         Ð”Ð¾Ð¿. Ñ†Ð²ÐµÑ‚Ð° Ð´Ð»Ñ Ð¼ÐµÐ½ÑŽ/Ð±Ð°Ñ€Ð¾Ð²
+         ========================= -->
+
+    <!-- Drawer (Ð»ÐµÐ²Ð¾Ðµ Ð¼ÐµÐ½ÑŽ) -->
+    <color name="drawer_background">@color/menu_overlay_base</color>
+    <color name="drawer_divider">#33FFFFFF</color>
+
+    <!-- ÐŸÑƒÐ½ÐºÑ‚Ñ‹ Ð¼ÐµÐ½ÑŽ (Ð½ÐµÐ²Ñ‹Ð±Ñ€Ð°Ð½Ð½Ñ‹Ð¹ / Ð²Ñ‹Ð±Ñ€Ð°Ð½Ð½Ñ‹Ð¹) -->
+    <color name="drawer_item_unselected_bg">@color/menu_overlay_base</color>
+    <color name="drawer_item_selected_bg">@color/menu_overlay_active</color>
+
+    <color name="drawer_item_unselected_text">#FFFFFF</color>
+    <color name="drawer_item_selected_text">#FFFFFF</color>
+
+    <color name="drawer_item_unselected_icon">#FFFFFF</color>
+    <color name="drawer_item_selected_icon">#FFFFFF</color>
+
+    <!-- TopAppBar -->
+    <color name="topbar_background">#9D0101</color>
+    <color name="topbar_title">#FFFFFF</color>
+    <color name="topbar_icon">#FFFFFF</color>
+
+    <!-- =========================
+         Ð¤Ð¾Ð½Ñ‹ Ð¾Ñ‚Ð´ÐµÐ»ÑŒÐ½Ñ‹Ñ… ÑÐºÑ€Ð°Ð½Ð¾Ð²
+         ========================= -->
+
+    <color name="screen_main_background">#A51A1A</color>
+    <color name="screen_schedule_background">#8F1616</color>
+    <color name="screen_podcast_background">#7C1414</color>
+    <color name="screen_top40_background">#6A1212</color>
+    <color name="screen_orders_background">#5A1010</color>
+    <color name="screen_chat_background">#4A0E0E</color>
+    <color name="screen_about_background">#3B0B0B</color>
+    <color name="screen_registration_background">#2D0909</color>
+
+    <!-- =========================
+         ÐŸÑ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ñ‹Ðµ Ñ„Ð¾Ð½Ñ‹ Ð¼ÐµÐ½ÑŽ (10%)
+         ========================= -->
+    <!-- 10% opacity = 1A -->
+    <color name="menu_overlay_10">#1A000000</color>
+
+    <!-- 15% opacity = 26 -->
+    <color name="menu_overlay_15">#26000000</color>
+
+    <!-- =========================
+         Ð“Ñ€Ð°Ð´Ð¸ÐµÐ½Ñ‚ Ð´Ð»Ñ top bar (Ð»Ð¾Ð³Ð¾Ñ‚Ð¸Ð¿ + Ð¼ÐµÐ½ÑŽ)
+         ========================= -->
+    <color name="topbar_gradient_start">#9D0101</color>
+    <color name="topbar_gradient_end">#5E0202</color>
+
+
+    <!-- ÐŸÑ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ð¾ÑÑ‚ÑŒ Ð¼ÐµÐ½ÑŽ 80% -->
+    <color name="menu_overlay_80">@color/menu_overlay_base</color>
+
+    <!-- Ð•Ð´Ð¸Ð½Ð°Ñ Ð½Ð°ÑÑ‚Ñ€Ð¾Ð¹ÐºÐ° Ð¿Ñ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ð¾ÑÑ‚Ð¸ Ð¼ÐµÐ½ÑŽ (Ð¼ÐµÐ½ÑÐ¹ Ð¢ÐžÐ›Ð¬ÐšÐž ÑÑ‚Ð¾ Ð·Ð½Ð°Ñ‡ÐµÐ½Ð¸Ðµ) -->
+    <color name="menu_overlay_base">#80000000</color>
+
+
+    <!-- ÐÐºÑ‚Ð¸Ð²Ð½Ñ‹Ð¹ Ð¿ÑƒÐ½ÐºÑ‚ Ð¼ÐµÐ½ÑŽ (Ð¾Ñ€Ð°Ð½Ð¶ÐµÐ²Ñ‹Ð¹, Ñ‚Ð° Ð¶Ðµ Ð¿Ñ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ð¾ÑÑ‚ÑŒ Ñ‡Ñ‚Ð¾ Ð¸ Ñƒ Ð¼ÐµÐ½ÑŽ) -->
+    <color name="menu_overlay_active">#80F97519</color>
+
+</resources>
+

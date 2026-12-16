@@ -1,0 +1,5 @@
+<resources>
+    <style name="Theme.LRadio" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Base theme for API < 35 -->
+    </style>
+</resources>

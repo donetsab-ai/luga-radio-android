@@ -1,0 +1,26 @@
+# Gradle
+.gradle/
+build/
+app/build/
+.gradle-cache/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+captures/
+.cxx/
+.externalNativeBuild/
+*.hprof
+
+# Local machine config (SDK path, etc.)
+local.properties
+
+# OS / editors / temp
+.DS_Store
+Thumbs.db
+*.tmp
+*.log
+.tmp_site/
+
+# Backup copies
+*.bak

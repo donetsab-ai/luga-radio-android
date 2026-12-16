@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.LRadio" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Disable Android 15 (API 35) enforced edge-to-edge so content won't go under system bars -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+    </style>
+</resources>

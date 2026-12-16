@@ -1,0 +1,1897 @@
+package lradio.app
+import android.util.Log
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.net.Uri
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import androidx.core.app.NotificationCompat
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Metadata
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.extractor.metadata.icy.IcyInfo
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaSession.ConnectionResult
+import androidx.media3.session.SessionCommands
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.cancel
+import lradio.app.network.ArtworkRepository
+import lradio.app.network.AirBaseShowRepository
+import lradio.app.network.TrackBaseRepository
+import lradio.app.network.sendTrackLike
+import lradio.app.playlists.PlaylistApi
+import lradio.app.playlists.PlaylistStore
+import lradio.app.playlists.PlaylistIds
+import android.os.Bundle
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
+import com.google.common.util.concurrent.Futures
+import com.google.common.util.concurrent.ListenableFuture
+import com.google.common.util.concurrent.SettableFuture
+import android.os.SystemClock
+import android.widget.Toast
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.CommandButton
+import androidx.media3.session.DefaultMediaNotificationProvider
+import androidx.media3.session.MediaNotification
+import com.google.common.collect.ImmutableList
+
+/**
+ * Android Auto (media) support requires a browseable media library.
+ * We therefore expose a [MediaLibraryService] (Media3) so Auto can discover the app
+ * and request a root + children, while still using the same ExoPlayer playback core.
+ */
+class RadioService : MediaLibraryService() {
+    private val TAG = "RadioService"
+
+
+    @UnstableApi
+    private class ThrottledMediaNotificationProvider(
+        context: Context,
+        private val minIntervalMs: Long = 750L
+    ) : MediaNotification.Provider {
+        private val delegate = DefaultMediaNotificationProvider(context)
+        private var lastNotification: MediaNotification? = null
+        private var lastUpdateMs: Long = 0L
+
+        override fun createNotification(
+            mediaSession: MediaSession,
+            customLayout: ImmutableList<CommandButton>,
+            actionFactory: MediaNotification.ActionFactory,
+            onNotificationChangedCallback: MediaNotification.Provider.Callback
+        ): MediaNotification {
+            val now = SystemClock.elapsedRealtime()
+            val cached = lastNotification
+            if (cached != null && now - lastUpdateMs < minIntervalMs) {
+                return cached
+            }
+
+            val created = delegate.createNotification(
+                mediaSession,
+                customLayout,
+                actionFactory,
+                onNotificationChangedCallback
+            )
+            lastNotification = created
+            lastUpdateMs = now
+            return created
+        }
+
+        override fun handleCustomCommand(session: MediaSession, action: String, extras: Bundle): Boolean {
+            return delegate.handleCustomCommand(session, action, extras)
+        }
+    }
+
+
+    private val TAG_EQ = "RadioService/EQ"
+
+
+    companion object {
+        private const val EQ_PREFS = "eq_prefs"
+        private const val EQ_LEVELS = "eq_levels_mb"
+        private const val EQ_ENABLED = "eq_enabled"
+        private const val ACTION_SET_EQ = "lradio.eq.SET"
+        private const val ACTION_SET_EQ_ENABLED = "lradio.eq.ENABLED"
+        private const val ACTION_GET_AUDIO_SESSION = "lradio.eq.GET_AUDIO_SESSION"
+        private const val ACTION_LIKE_CURRENT = "lradio.app.action.LIKE_CURRENT"
+        private const val ACTION_ADD_CURRENT_TO_DEFAULT_PLAYLIST = "lradio.app.action.ADD_CURRENT_TO_DEFAULT_PLAYLIST"
+        private const val ACTION_TOGGLE_PLAYLIST_REPEAT = "lradio.app.action.TOGGLE_PLAYLIST_REPEAT"
+        private const val ACTION_TOGGLE_PLAYLIST_SHUFFLE = "lradio.app.action.TOGGLE_PLAYLIST_SHUFFLE"
+        private const val ACTION_PLAYLIST_NEXT_MIX = "lradio.app.action.PLAYLIST_NEXT_MIX"
+        private const val EXTRA_EQ_LEVELS = "levels"
+        private const val EXTRA_AUDIO_SESSION_ID = "audio_session_id"
+        private const val EXTRA_EQ_ENABLED = "enabled"
+        // Requirement: refresh every 15 seconds while streaming (independent of current screen)
+        private const val SONG_POLL_INTERVAL_SECONDS = 15L
+
+        private const val CURRENT_SONG_URL = "http://91.200.41.23:8002/currentsong?sid=1"
+
+        const val ACTION_UPDATE_TRACK = "lradio.app.action.UPDATE_TRACK"
+        const val EXTRA_TRACK_TITLE = "extra_track_title"
+        const val EXTRA_ARTWORK_URL = "extra_artwork_url"
+
+        private const val NOTIFICATION_CHANNEL_ID = "lugaradio_playback"
+        private const val NOTIFICATION_ID = 1001
+
+        // Shared cache with MainScreen (so app open/offline shows last known track/artwork)
+        private const val MAIN_CACHE_PREFS = "main_screen_cache"
+        private const val KEY_NOW_KEY = "now_key"
+        private const val KEY_NOW_ART_URL = "now_art_url"
+
+        private const val MEDIA_ID_PLAYLISTS_ROOT = "playlists_root"
+        private const val MEDIA_ID_PLAYLIST_PREFIX = "playlist::"
+        private const val MEDIA_ID_PLAYLIST_PLAY_PREFIX = "playlist_play::"
+        private const val MEDIA_ID_PLAYLIST_TRACK_PREFIX = "playlist_track::"
+        private const val MEDIA_ID_PLAYLIST_ADD_CURRENT_PREFIX = "playlist_add_current::"
+        private const val OFFLINE_PREF = "lradio_offline_tracks"
+        private const val EXTRA_DOWNLOAD_STATUS = "android.media.extra.DOWNLOAD_STATUS"
+        private const val DOWNLOAD_STATUS_NOT_DOWNLOADED = 0L
+        private const val DOWNLOAD_STATUS_DOWNLOADED = 2L
+    }
+
+    private lateinit var player: ExoPlayer
+    private lateinit var session: MediaLibraryService.MediaLibrarySession
+
+    // Android Auto (and some OEM media UIs) can ignore artworkUri. For reliable covers we also
+    // embed artworkData (PNG bytes) into MediaMetadata when possible.
+    private val onDemandArtworkCache: LinkedHashMap<String, ByteArray> =
+        object : LinkedHashMap<String, ByteArray>(32, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?): Boolean {
+                return size > 25
+            }
+        }
+
+    private fun getCachedArtworkBytes(url: String): ByteArray? = synchronized(onDemandArtworkCache) {
+        onDemandArtworkCache[url]
+    }
+
+    private fun putCachedArtworkBytes(url: String, bytes: ByteArray) = synchronized(onDemandArtworkCache) {
+        onDemandArtworkCache[url] = bytes
+    }
+
+    private suspend fun ensureArtworkDataForCurrentItem() {
+        val idx = player.currentMediaItemIndex
+        val item = player.currentMediaItem ?: return
+        ensureArtworkDataForMediaItem(idx, item)
+    }
+
+    private suspend fun ensureArtworkDataForMediaItem(index: Int, item: MediaItem) {
+        // Live stream artwork is handled by polling + updateNowPlayingMetadata()
+        val uriStr = item.localConfiguration?.uri?.toString().orEmpty()
+        if (isLiveStreamUri(uriStr)) return
+
+        val md = item.mediaMetadata
+        val alreadyHasData = try { md.artworkData != null } catch (_: Throwable) { false }
+        if (alreadyHasData) return
+
+        val artUrl = md.artworkUri?.toString().orEmpty().trim()
+        if (artUrl.isBlank()) return
+
+        val cached = getCachedArtworkBytes(artUrl)
+        val bytes = cached ?: withContext(Dispatchers.IO) {
+            val bmp = downloadBitmap(artUrl) ?: return@withContext null
+            bitmapToPngBytes(bmp)
+        } ?: return
+
+        if (cached == null) putCachedArtworkBytes(artUrl, bytes)
+
+        // Re-check current item at this index (playlist might have changed while downloading)
+        val cur = runCatching { player.getMediaItemAt(index) }.getOrNull() ?: return
+        val curUri = cur.localConfiguration?.uri?.toString().orEmpty()
+        if (curUri != uriStr) return
+
+        val updatedMd = MediaMetadata.Builder()
+            .setArtist(md.artist)
+            .setTitle(md.title)
+            .setAlbumTitle(md.albumTitle)
+            .setArtworkUri(md.artworkUri)
+            .apply {
+                try { setIsBrowsable(md.isBrowsable) } catch (_: Throwable) {}
+                try { setIsPlayable(md.isPlayable) } catch (_: Throwable) {}
+            }
+            .setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+            .build()
+
+        val updated = MediaItem.Builder()
+            .setMediaId(cur.mediaId)
+            .setUri(cur.localConfiguration?.uri)
+            .setMediaMetadata(updatedMd)
+            .build()
+
+        runCatching {
+            player.replaceMediaItem(index, updated)
+        }
+    }
+
+
+    private val playlistApi by lazy { PlaylistApi() }
+    private val autoBaseRepo by lazy { TrackBaseRepository("http://lradio.in/data/base.txt") }
+    private val autoMixShowsRepo by lazy { TrackBaseRepository("http://lradio.in/data/main.txt") }
+
+    private val streamLibraryItems: List<MediaItem> by lazy {
+        listOf(
+            MediaItem.Builder()
+                .setMediaId("stream_hq")
+                .setUri("http://91.200.41.23:8000/192.mp3")
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle("Luga Radio — HQ")
+                        .setArtist("Luga Radio")
+                        .setIsBrowsable(false)
+                        .setIsPlayable(true)
+                        .build()
+                )
+                .build(),
+            MediaItem.Builder()
+                .setMediaId("stream_lq")
+                .setUri("http://91.200.41.23:8002/128.mp3")
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle("Luga Radio — LQ")
+                        .setArtist("Luga Radio")
+                        .setIsBrowsable(false)
+                        .setIsPlayable(true)
+                        .build()
+                )
+                .build()
+        )
+    }
+
+    private val libraryRootItem: MediaItem by lazy {
+        MediaItem.Builder()
+            .setMediaId("root")
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle("Luga Radio")
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .build()
+            )
+            .build()
+    }
+
+    private val playlistRootItem: MediaItem by lazy {
+        MediaItem.Builder()
+            .setMediaId(MEDIA_ID_PLAYLISTS_ROOT)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle("Playlists")
+                    .setArtist("Luga Radio")
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .build()
+            )
+            .build()
+    }
+
+    // Used to distinguish a real item switch (URI changed) from a metadata-only update
+    // where we replace the current MediaItem with the same URI.
+    private var lastTransitionUri: String = ""
+
+    private var currentTrackTitle: String = ""
+    // Live stream now-playing artwork cache
+    private var liveArtworkUrl: String? = null
+    private var liveArtworkBitmap: Bitmap? = null
+    private var liveNowKey: String = ""
+    private var liveArtworkRefreshInFlightKey: String? = null
+    private var currentLiveTrackLikesCount: Int = 0
+    private var currentTrackLikedInSession: Boolean = false
+    private var currentTrackInAnyPlaylist: Boolean = false
+
+    // Podcast/Mixshow artwork cache (current media item)
+    private var podcastArtworkUrl: String? = null
+    private var podcastArtworkBitmap: Bitmap? = null
+
+
+    // Fallback artwork when we can't find/โหลด cover for a track
+    private val fallbackArtworkBitmap: Bitmap by lazy {
+        // Station logo as default (must be non-null and visible in notification).
+        BitmapFactory.decodeResource(resources, R.drawable.lugaradio_logo)
+            ?: loadDrawableAsBitmap(R.drawable.lugaradio_logo)
+            ?: Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+    }
+
+    private fun loadDrawableAsBitmap(drawableRes: Int): Bitmap? {
+        return try {
+            val d = androidx.appcompat.content.res.AppCompatResources.getDrawable(this, drawableRes) ?: return null
+            if (d is android.graphics.drawable.BitmapDrawable) {
+                d.bitmap
+            } else {
+                val w = if (d.intrinsicWidth > 0) d.intrinsicWidth else 512
+                val h = if (d.intrinsicHeight > 0) d.intrinsicHeight else 512
+                val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+                val canvas = Canvas(bmp)
+                d.setBounds(0, 0, canvas.width, canvas.height)
+                d.draw(canvas)
+                bmp
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val songPollExecutor = Executors.newSingleThreadScheduledExecutor()
+    private val bitmapExecutor = Executors.newSingleThreadExecutor()
+    private var songPollFuture: ScheduledFuture<*>? = null
+    private var trackReceiver: BroadcastReceiver? = null
+    private var eqEnabled: Boolean = true
+    // 6 virtual bands stored in millibels [-1500..1500] (mapped to device band range)
+    private var eqLevelsMb: IntArray = IntArray(10) { 0 }
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    override fun onCreate() {
+        super.onCreate()
+        Log.d(TAG, "onCreate")
+        setMediaNotificationProvider(ThrottledMediaNotificationProvider(this))
+
+        player = ExoPlayer.Builder(this).build()
+
+        val activityIntent = Intent(this, MainActivity::class.java)
+        val pendingIntent = PendingIntent.getActivity(
+            this,
+            0,
+            activityIntent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+	    // Media3 defines this as an interface (no constructor). Use `object : …Callback {}`.
+	    val callback = object : MediaLibraryService.MediaLibrarySession.Callback {
+
+            override fun onGetLibraryRoot(
+                session: MediaLibraryService.MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                params: MediaLibraryService.LibraryParams?
+            ): ListenableFuture<LibraryResult<MediaItem>> {
+                return Futures.immediateFuture(LibraryResult.ofItem(libraryRootItem, params))
+            }
+
+            override fun onGetChildren(
+                session: MediaLibraryService.MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                parentId: String,
+                page: Int,
+                pageSize: Int,
+                params: MediaLibraryService.LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                return futureLibraryResultList(params) {
+                    when {
+                        parentId == "root" -> buildRootChildren()
+                        parentId == MEDIA_ID_PLAYLISTS_ROOT -> buildPlaylistBrowseItems()
+                        parentId.startsWith(MEDIA_ID_PLAYLIST_PREFIX) -> buildPlaylistChildItems(parentId.removePrefix(MEDIA_ID_PLAYLIST_PREFIX))
+                        else -> emptyList()
+                    }
+                }
+            }
+
+            override fun onGetItem(
+                session: MediaLibraryService.MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                mediaId: String
+            ): ListenableFuture<LibraryResult<MediaItem>> {
+                return futureLibraryResultItem { resolveLibraryItem(mediaId) }
+            }
+
+            override fun onAddMediaItems(
+                mediaSession: MediaSession,
+                controller: MediaSession.ControllerInfo,
+                mediaItems: MutableList<MediaItem>
+            ): ListenableFuture<MutableList<MediaItem>> {
+                val future = SettableFuture.create<MutableList<MediaItem>>()
+                serviceScope.launch {
+                    try {
+                        val resolved = mutableListOf<MediaItem>()
+                        for (requested in mediaItems) {
+                            val mapped = resolveRequestedMediaItems(requested)
+                            val isActionOnly = requested.mediaId.startsWith(MEDIA_ID_PLAYLIST_ADD_CURRENT_PREFIX)
+                            if (mapped.isNotEmpty()) {
+                                resolved += mapped
+                            } else if (!isActionOnly) {
+                                resolved += requested
+                            }
+                        }
+                        future.set(resolved)
+                    } catch (t: Throwable) {
+                        future.setException(t)
+                    }
+                }
+                return future
+            }
+
+            override fun onConnect(
+                session: MediaSession,
+                controller: MediaSession.ControllerInfo
+            ): ConnectionResult {
+                val base = super.onConnect(session, controller)
+                val commandsBuilder = base.availableSessionCommands.buildUpon()
+                try {
+                    commandsBuilder.add(SessionCommand(ACTION_SET_EQ, Bundle.EMPTY))
+                    commandsBuilder.add(SessionCommand(ACTION_SET_EQ_ENABLED, Bundle.EMPTY))
+                    commandsBuilder.add(SessionCommand(ACTION_GET_AUDIO_SESSION, Bundle.EMPTY))
+                    commandsBuilder.add(SessionCommand(ACTION_LIKE_CURRENT, Bundle.EMPTY))
+                    commandsBuilder.add(SessionCommand(ACTION_ADD_CURRENT_TO_DEFAULT_PLAYLIST, Bundle.EMPTY))
+                    commandsBuilder.add(SessionCommand(ACTION_TOGGLE_PLAYLIST_REPEAT, Bundle.EMPTY))
+                    commandsBuilder.add(SessionCommand(ACTION_TOGGLE_PLAYLIST_SHUFFLE, Bundle.EMPTY))
+                    commandsBuilder.add(SessionCommand(ACTION_PLAYLIST_NEXT_MIX, Bundle.EMPTY))
+                } catch (_: Throwable) {
+                    // ignore
+                }
+                return ConnectionResult.accept(commandsBuilder.build(), base.availablePlayerCommands)
+            }
+
+                override fun onCustomCommand(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    customCommand: SessionCommand,
+                    args: Bundle
+                ): ListenableFuture<SessionResult> {
+                    return when (customCommand.customAction) {
+                        ACTION_SET_EQ -> {
+                            val levels = args.getIntArray(EXTRA_EQ_LEVELS)
+                            if (levels != null && levels.size >= 10) {
+                                eqLevelsMb = levels.copyOf(10)
+                                Log.d(TAG_EQ, "ACTION_SET_EQ -> ${levels.joinToString()}")
+                                saveEqPrefs()
+                                if (eqEnabled) {
+                                    if (dynamicsProcessing == null) {
+                                        initDynamicsIfPossible(lastAudioSessionId)
+                                    }
+                                    applyEqToDynamicsProcessing()
+                                }
+                            }
+                            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                        }
+
+                        ACTION_SET_EQ_ENABLED -> {
+                            eqEnabled = args.getBoolean(EXTRA_EQ_ENABLED, true)
+                            Log.d(TAG_EQ, "ACTION_SET_EQ_ENABLED -> $eqEnabled")
+                            saveEqPrefs()
+
+                            if (!eqEnabled) {
+                                releaseDynamicsProcessing()
+                            } else {
+                                if (dynamicsProcessing == null) {
+                                    initDynamicsIfPossible(lastAudioSessionId)
+                                }
+                                applyEqToDynamicsProcessing()
+                            }
+                            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                        }
+
+                        ACTION_GET_AUDIO_SESSION -> {
+                            val sid = try {
+                                (player as? ExoPlayer)?.audioSessionId ?: lastAudioSessionId
+                            } catch (_: Throwable) {
+                                lastAudioSessionId
+                            }
+                            val b = Bundle().apply { putInt(EXTRA_AUDIO_SESSION_ID, sid) }
+                            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS, b))
+                        }
+
+                        ACTION_LIKE_CURRENT -> {
+                            val future = SettableFuture.create<SessionResult>()
+                            serviceScope.launch {
+                                val ok = likeCurrentPlayingTrack()
+                                if (ok) {
+                                    currentLiveTrackLikesCount += 1
+                                    currentTrackLikedInSession = true
+                                    mainHandler.post { Toast.makeText(this@RadioService, "Track liked", Toast.LENGTH_SHORT).show() }
+                                }
+                                refreshNowPlayingCommandButtons()
+                                future.set(SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionResult.RESULT_ERROR_BAD_VALUE))
+                            }
+                            future
+                        }
+
+                        ACTION_ADD_CURRENT_TO_DEFAULT_PLAYLIST -> {
+                            val future = SettableFuture.create<SessionResult>()
+                            serviceScope.launch {
+                                val ok = addCurrentPlayingTrackToDefaultPlaylist()
+                                if (ok) {
+                                    currentTrackInAnyPlaylist = true
+                                    mainHandler.post { Toast.makeText(this@RadioService, "Added to playlist", Toast.LENGTH_SHORT).show() }
+                                }
+                                refreshNowPlayingCommandButtons()
+                                future.set(SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionResult.RESULT_ERROR_BAD_VALUE))
+                            }
+                            future
+                        }
+
+                        ACTION_TOGGLE_PLAYLIST_REPEAT -> {
+                            val repeatOn = player.repeatMode != Player.REPEAT_MODE_ALL
+                            player.repeatMode = if (repeatOn) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
+                            refreshNowPlayingCommandButtons()
+                            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                        }
+
+                        ACTION_TOGGLE_PLAYLIST_SHUFFLE -> {
+                            player.shuffleModeEnabled = !player.shuffleModeEnabled
+                            refreshNowPlayingCommandButtons()
+                            Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                        }
+
+                        ACTION_PLAYLIST_NEXT_MIX -> {
+                            if (player.hasNextMediaItem()) {
+                                player.seekToNextMediaItem()
+                                Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                            } else {
+                                Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_BAD_VALUE))
+                            }
+                        }
+
+                        else -> Futures.immediateFuture(SessionResult(SessionResult.RESULT_ERROR_NOT_SUPPORTED))
+                    }
+                }
+        }
+
+        session = MediaLibraryService.MediaLibrarySession.Builder(this, player, callback)
+            .setSessionActivity(pendingIntent)
+            .build()
+        refreshNowPlayingCommandButtons()
+
+        // Load last saved "now playing" so notification isn't empty right after service start
+        loadCachedNowPlaying()
+        // Equalizer prefs + init when audio session becomes available
+        loadEqPrefs()
+
+        // Reset artwork cache when switching between Live stream and Podcast/Mixshows
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Clear cached artwork when switching items to avoid "sticking" covers between Live and Podcast/Mixshows.
+                val uri = mediaItem?.localConfiguration?.uri?.toString().orEmpty()
+
+                // Media3 updates the notification/lockscreen metadata by replacing the current MediaItem
+                // with the SAME URI but updated MediaMetadata (see updateNowPlayingMetadata()).
+                // On some devices this triggers onMediaItemTransition with REASON_PLAYLIST_CHANGED.
+                // If we clear caches (and currentTrackTitle) in that case, we can create a feedback loop:
+                // metadata update -> transition -> clear title -> broadcast update -> metadata update...
+                if (uri.isNotBlank() && uri == lastTransitionUri &&
+                    reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED
+                ) {
+                    return
+                }
+                lastTransitionUri = uri
+
+                if (isLiveStreamUri(uri)) {
+                    liveArtworkBitmap = null
+                    currentLiveTrackLikesCount = 0
+                    currentTrackLikedInSession = false
+                    currentTrackInAnyPlaylist = false
+                    // Don't inherit podcast artworkUri into live cache.
+                    // Keep the last known liveArtworkUrl (it will be refreshed by polling) or clear if you prefer:
+                    // liveArtworkUrl = liveArtworkUrl
+                    currentTrackTitle = ""
+                } else {
+                    podcastArtworkBitmap = null
+                    podcastArtworkUrl = mediaItem?.mediaMetadata?.artworkUri?.toString()?.takeIf { it.isNotBlank() }
+                }
+
+                // For on-demand items, fetch artwork bytes and attach to MediaMetadata so Android Auto reliably shows covers.
+                serviceScope.launch {
+                    ensureArtworkDataForCurrentItem()
+                }
+                refreshNowPlayingCommandButtons()
+
+                /* no-op: MediaSessionService notification */
+            }
+
+            override fun onAudioSessionIdChanged(audioSessionId: Int) {
+                lastAudioSessionId = audioSessionId
+                initDynamicsIfPossible(audioSessionId)
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                if (isPlaying) {
+                    val sid = try { (player as? ExoPlayer)?.audioSessionId ?: 0 } catch (_: Throwable) { 0 }
+                    initDynamicsIfPossible(sid)
+                    applyEqToDynamicsProcessing()
+                }
+                refreshNowPlayingCommandButtons()
+            }
+
+            override fun onMetadata(metadata: Metadata) {
+                val currentUri = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
+                if (!isLiveStreamUri(currentUri)) return
+
+                for (i in 0 until metadata.length()) {
+                    val entry = metadata[i]
+                    if (entry is IcyInfo) {
+                        val title = entry.title?.trim().orEmpty()
+                        if (title.isNotBlank()) {
+                            handleLiveTrackUpdate(title)
+                        }
+                    }
+                }
+            }
+        })
+
+
+        registerTrackReceiver()
+        startSongPolling()
+    }
+
+    @UnstableApi
+    private suspend fun buildNowPlayingCommandButtons(): ImmutableList<CommandButton> {
+        val current = player.currentMediaItem ?: return ImmutableList.of()
+        val uri = current.localConfiguration?.uri?.toString().orEmpty()
+        val mediaId = current.mediaId.orEmpty()
+        val isPlaylistTrack = mediaId.startsWith(MEDIA_ID_PLAYLIST_TRACK_PREFIX)
+        val playlistName = current.mediaMetadata.albumTitle?.toString().orEmpty().trim()
+        if (isLiveStreamUri(uri) && !isPlaylistTrack) {
+            currentLiveTrackLikesCount = maxOf(currentLiveTrackLikesCount, resolveCurrentTrackLikesCount())
+            currentTrackInAnyPlaylist = isCurrentTrackInAnyPlaylist()
+
+            val likeButton = CommandButton.Builder(0)
+                .setCustomIconResId(if (currentTrackLikedInSession) R.drawable.ic_auto_heart_filled_orange else R.drawable.ic_auto_heart_outline_white)
+                .setDisplayName(currentLiveTrackLikesCount.toString())
+                .setSessionCommand(SessionCommand(ACTION_LIKE_CURRENT, Bundle.EMPTY))
+                .build()
+
+            val addButton = CommandButton.Builder(0)
+                .setCustomIconResId(if (currentTrackInAnyPlaylist) R.drawable.ic_auto_playlist_add_orange else R.drawable.ic_auto_playlist_add_white)
+                .setDisplayName("Add to playlist")
+                .setSessionCommand(SessionCommand(ACTION_ADD_CURRENT_TO_DEFAULT_PLAYLIST, Bundle.EMPTY))
+                .build()
+
+            return ImmutableList.of(likeButton, addButton)
+        }
+
+        if (!isPlaylistTrack) return ImmutableList.of()
+
+        val shuffleButton = CommandButton.Builder(0)
+            .setCustomIconResId(if (player.shuffleModeEnabled) R.drawable.ic_auto_shuffle_orange else R.drawable.ic_auto_shuffle_white)
+            .setDisplayName("Shuffle")
+            .setSessionCommand(SessionCommand(ACTION_TOGGLE_PLAYLIST_SHUFFLE, Bundle.EMPTY))
+            .build()
+
+        val repeatButton = CommandButton.Builder(0)
+            .setCustomIconResId(if (player.repeatMode == Player.REPEAT_MODE_ALL) R.drawable.ic_auto_repeat_orange else R.drawable.ic_auto_repeat_white)
+            .setDisplayName("Repeat playlist")
+            .setSessionCommand(SessionCommand(ACTION_TOGGLE_PLAYLIST_REPEAT, Bundle.EMPTY))
+            .build()
+
+        return ImmutableList.of(shuffleButton, repeatButton)
+    }
+
+    @UnstableApi
+    private fun refreshNowPlayingCommandButtons() {
+        if (!::session.isInitialized) return
+        serviceScope.launch {
+            val buttons = buildNowPlayingCommandButtons()
+            runCatching { session.setCustomLayout(buttons) }
+        }
+    }
+
+    private fun buildRootChildren(): List<MediaItem> {
+        val out = mutableListOf<MediaItem>()
+        out += streamLibraryItems
+        if (PlaylistStore.getToken(this)?.isNotBlank() == true) out += playlistRootItem
+        return out
+    }
+
+    private suspend fun buildPlaylistBrowseItems(): List<MediaItem> {
+        val (playlists, defaultId) = fetchPlaylistsForAuto()
+        return playlists.map { playlist ->
+            val title = if (playlist.id == defaultId || playlist.isDefault || playlist.name.trim().equals("default", ignoreCase = true)) "Main" else playlist.name
+            MediaItem.Builder()
+                .setMediaId(MEDIA_ID_PLAYLIST_PREFIX + playlist.id)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setArtist("Luga Radio")
+                        .setIsBrowsable(true)
+                        .setIsPlayable(false)
+                        .build()
+                )
+                .build()
+        }
+    }
+
+    private suspend fun buildPlaylistChildItems(playlistId: String): List<MediaItem> {
+        val (playlists, _) = fetchPlaylistsForAuto()
+        val playlistNameRaw = playlists.firstOrNull { it.id == playlistId }?.name ?: return emptyList()
+        val playlistName = normalizePlaylistDisplayName(playlistNameRaw)
+        val tracks = fetchPlaylistTracksForAuto(playlistId)
+        if (tracks.isEmpty()) return emptyList()
+
+        val out = mutableListOf<MediaItem>()
+        out += MediaItem.Builder()
+            .setMediaId(MEDIA_ID_PLAYLIST_PLAY_PREFIX + playlistId)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle("Play ${playlistName}")
+                    .setArtist("Playlist")
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .build()
+            )
+            .build()
+
+        if (!playlistNameRaw.trim().equals("MixShows", ignoreCase = true)) {
+            val currentArt = player.currentMediaItem?.mediaMetadata?.artworkUri
+            val addCurrentMd = MediaMetadata.Builder()
+                .setTitle("Add current track to ${playlistName}")
+                .setArtist("Playlist")
+                .setIsBrowsable(false)
+                .setIsPlayable(true)
+            if (currentArt != null) addCurrentMd.setArtworkUri(currentArt)
+            out += MediaItem.Builder()
+                .setMediaId(MEDIA_ID_PLAYLIST_ADD_CURRENT_PREFIX + playlistId)
+                .setMediaMetadata(addCurrentMd.build())
+                .build()
+        }
+
+        tracks.forEachIndexed { index, track ->
+            buildPlaylistTrackMediaItem(playlistId, playlistName, track, index, offlineOnly = !isOnlineForAuto())?.let { out += it }
+        }
+        return out
+    }
+
+    private suspend fun resolveLibraryItem(mediaId: String): MediaItem? {
+        if (mediaId == "root") return libraryRootItem
+        if (mediaId == MEDIA_ID_PLAYLISTS_ROOT) return playlistRootItem
+        streamLibraryItems.firstOrNull { it.mediaId == mediaId }?.let { return it }
+        if (mediaId.startsWith(MEDIA_ID_PLAYLIST_PREFIX)) {
+            return buildPlaylistBrowseItems().firstOrNull { it.mediaId == mediaId }
+        }
+        if (mediaId.startsWith(MEDIA_ID_PLAYLIST_PLAY_PREFIX)) {
+            val playlistId = mediaId.removePrefix(MEDIA_ID_PLAYLIST_PLAY_PREFIX)
+            return buildPlaylistChildItems(playlistId).firstOrNull { it.mediaId == mediaId }
+        }
+        if (mediaId.startsWith(MEDIA_ID_PLAYLIST_ADD_CURRENT_PREFIX)) {
+            val playlistId = mediaId.removePrefix(MEDIA_ID_PLAYLIST_ADD_CURRENT_PREFIX)
+            return buildPlaylistChildItems(playlistId).firstOrNull { it.mediaId == mediaId }
+        }
+        if (mediaId.startsWith(MEDIA_ID_PLAYLIST_TRACK_PREFIX)) {
+            val parts = mediaId.removePrefix(MEDIA_ID_PLAYLIST_TRACK_PREFIX).split("::", limit = 2)
+            if (parts.size != 2) return null
+            val playlistId = parts[0]
+            val externalId = parts[1]
+            val (playlists, _) = fetchPlaylistsForAuto()
+            val playlistNameRaw = playlists.firstOrNull { it.id == playlistId }?.name ?: return null
+            val playlistName = normalizePlaylistDisplayName(playlistNameRaw)
+            val tracks = fetchPlaylistTracksForAuto(playlistId)
+            val index = tracks.indexOfFirst { it.externalId == externalId }
+            if (index < 0) return null
+            return buildPlaylistTrackMediaItem(playlistId, playlistName, tracks[index], index)
+        }
+        return null
+    }
+
+    private fun futureLibraryResultItem(block: suspend () -> MediaItem?): ListenableFuture<LibraryResult<MediaItem>> {
+        val future = SettableFuture.create<LibraryResult<MediaItem>>()
+        serviceScope.launch {
+            try {
+                val item = block()
+                if (item != null) future.set(LibraryResult.ofItem(item, null))
+                else future.set(LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE))
+            } catch (t: Throwable) {
+                future.setException(t)
+            }
+        }
+        return future
+    }
+
+    private fun futureLibraryResultList(
+        params: MediaLibraryService.LibraryParams?,
+        block: suspend () -> List<MediaItem>
+    ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+        val future = SettableFuture.create<LibraryResult<ImmutableList<MediaItem>>>()
+        serviceScope.launch {
+            try {
+                future.set(LibraryResult.ofItemList(ImmutableList.copyOf(block()), params))
+            } catch (t: Throwable) {
+                future.setException(t)
+            }
+        }
+        return future
+    }
+
+    private suspend fun resolveRequestedMediaItems(requested: MediaItem): List<MediaItem> {
+        val mediaId = requested.mediaId
+        streamLibraryItems.firstOrNull { it.mediaId == mediaId }?.let { return listOf(it) }
+        if (mediaId.startsWith(MEDIA_ID_PLAYLIST_PLAY_PREFIX)) {
+            return buildPlaylistPlayableQueue(mediaId.removePrefix(MEDIA_ID_PLAYLIST_PLAY_PREFIX))
+        }
+        if (mediaId.startsWith(MEDIA_ID_PLAYLIST_ADD_CURRENT_PREFIX)) {
+            val playlistId = mediaId.removePrefix(MEDIA_ID_PLAYLIST_ADD_CURRENT_PREFIX)
+            addCurrentPlayingTrackToPlaylist(playlistId)
+            return emptyList()
+        }
+        if (mediaId.startsWith(MEDIA_ID_PLAYLIST_TRACK_PREFIX)) {
+            val parts = mediaId.removePrefix(MEDIA_ID_PLAYLIST_TRACK_PREFIX).split("::", limit = 2)
+            if (parts.size == 2) {
+                return buildPlaylistQueueStartingFromTrack(parts[0], parts[1])
+            }
+            return resolveLibraryItem(mediaId)?.let { listOf(it) } ?: emptyList()
+        }
+        return resolveLibraryItem(mediaId)?.takeIf { it.localConfiguration?.uri != null }?.let { listOf(it) } ?: emptyList()
+    }
+
+    private suspend fun buildPlaylistPlayableQueue(playlistId: String): List<MediaItem> {
+        val (playlists, _) = fetchPlaylistsForAuto()
+        val playlistNameRaw = playlists.firstOrNull { it.id == playlistId }?.name ?: return emptyList()
+        val playlistName = normalizePlaylistDisplayName(playlistNameRaw)
+        val tracks = fetchPlaylistTracksForAuto(playlistId)
+        val offlineOnly = !isOnlineForAuto()
+        return tracks.mapIndexedNotNull { index, track ->
+            buildPlaylistTrackMediaItem(playlistId, playlistName, track, index, offlineOnly = offlineOnly)
+        }
+    }
+
+    private suspend fun buildPlaylistQueueStartingFromTrack(
+        playlistId: String,
+        externalId: String
+    ): List<MediaItem> {
+        val fullQueue = buildPlaylistPlayableQueue(playlistId)
+        if (fullQueue.isEmpty()) return emptyList()
+        val selectedIndex = fullQueue.indexOfFirst { it.mediaId.endsWith("::" + externalId) }
+        if (selectedIndex <= 0) return fullQueue
+        val head = fullQueue.subList(selectedIndex, fullQueue.size)
+        val tail = fullQueue.subList(0, selectedIndex)
+        return head + tail
+    }
+
+    private fun isOnlineForAuto(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+            val network = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(network) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Throwable) {
+            true
+        }
+    }
+
+    private fun loadOfflineTrackUriFromCache(externalId: String): Uri? {
+        if (externalId.isBlank()) return null
+        val raw = getSharedPreferences(OFFLINE_PREF, Context.MODE_PRIVATE)
+            .getString(externalId, null)
+            ?.trim()
+            .orEmpty()
+        if (raw.isBlank()) return null
+        val uri = runCatching { Uri.parse(raw) }.getOrNull() ?: return null
+        return try {
+            when (uri.scheme) {
+                "file" -> if (File(uri.path ?: "").exists()) uri else null
+                else -> uri
+            }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private suspend fun buildPlaylistTrackMediaItem(
+        playlistId: String,
+        playlistName: String,
+        track: PlaylistApi.PlaylistTrack,
+        index: Int,
+        offlineOnly: Boolean = false
+    ): MediaItem? {
+        val name = track.name?.trim().orEmpty()
+        if (name.isBlank()) return null
+        val isMixShows = playlistName.trim().equals("MixShows", ignoreCase = true)
+        val repo = if (isMixShows) autoMixShowsRepo else autoBaseRepo
+        val meta = runCatching { repo.getMetaFor(name) }.getOrNull()
+        val raw0 = meta?.rawTitle?.trim().takeIf { !it.isNullOrBlank() } ?: name
+        val raw = raw0.replace(Regex("""\.mp3$""", RegexOption.IGNORE_CASE), "")
+        val style = if (isMixShows) "mixshow" else meta?.style?.trim().orEmpty().ifBlank { track.style?.trim().orEmpty().ifBlank { "trance" } }
+        val remotePlayUri = buildAutoPlaylistTrackUri(isMixShows, style, raw) ?: return null
+        val offlineUri = loadOfflineTrackUriFromCache(track.externalId.trim())
+        if (offlineOnly && offlineUri == null) return null
+        val playUri = offlineUri?.takeIf { offlineOnly } ?: Uri.parse(remotePlayUri)
+        val (artist, title) = splitArtistTitle(raw)
+        val artworkUri = resolveAutoArtworkUri(isMixShows, name, artist, title)
+
+        val extras = Bundle().apply {
+            putLong(
+                EXTRA_DOWNLOAD_STATUS,
+                if (offlineUri != null) DOWNLOAD_STATUS_DOWNLOADED else DOWNLOAD_STATUS_NOT_DOWNLOADED
+            )
+            if (offlineUri != null) putBoolean("lradio.offline_available", true)
+        }
+
+        val mdBuilder = MediaMetadata.Builder()
+            .setTitle(title.ifBlank { raw })
+            .setArtist(artist.ifBlank { if (isMixShows) "MixShow" else "Playlist" })
+            .setAlbumTitle(playlistName)
+            .setTrackNumber(index + 1)
+            .setIsBrowsable(false)
+            .setIsPlayable(true)
+            .setExtras(extras)
+        if (!artworkUri.isNullOrBlank()) {
+            runCatching { Uri.parse(artworkUri) }.getOrNull()?.let { mdBuilder.setArtworkUri(it) }
+        }
+
+        return MediaItem.Builder()
+            .setMediaId(MEDIA_ID_PLAYLIST_TRACK_PREFIX + playlistId + "::" + track.externalId.trim())
+            .setUri(playUri)
+            .setMediaMetadata(mdBuilder.build())
+            .build()
+    }
+
+    private suspend fun resolveAutoArtworkUri(
+        isMixShows: Boolean,
+        rawName: String,
+        artist: String,
+        title: String
+    ): String? {
+        if (isMixShows) {
+            return runCatching {
+                AirBaseShowRepository.findShowArtworkUrlByTrackTitle(rawName)
+                    ?: ArtworkRepository.findArtworkUrlHighRes(artist, title)
+                    ?: ArtworkRepository.findArtworkUrl(artist, title)
+            }.getOrNull()
+        }
+        return runCatching {
+            ArtworkRepository.findArtworkUrlHighRes(artist, title)
+                ?: ArtworkRepository.findArtworkUrl(artist, title)
+        }.getOrNull()
+    }
+
+    private fun normalizePlaylistDisplayName(name: String): String {
+        val trimmed = name.trim()
+        return if (trimmed.equals("default", ignoreCase = true)) "Main" else trimmed
+    }
+
+    private fun PlaylistStore.PlaylistTrackCacheEntry.toApiTrack(): PlaylistApi.PlaylistTrack {
+        return PlaylistApi.PlaylistTrack(
+            externalId = externalId,
+            position = 0,
+            name = name,
+            likes = null,
+            style = style
+        )
+    }
+
+    private suspend fun fetchPlaylistsForAuto(): Pair<List<PlaylistStore.PlaylistCacheEntry>, String?> {
+        val token = PlaylistStore.getToken(this)
+        if (token.isNullOrBlank()) return PlaylistStore.loadCachedPlaylists(this)
+
+        if (!isOnlineForAuto()) {
+            return PlaylistStore.loadCachedPlaylists(this)
+        }
+
+        val remote = runCatching { playlistApi.listPlaylists(token) }.getOrNull()
+        if (remote != null) {
+            PlaylistStore.saveCachedPlaylists(this, remote.first, remote.second)
+            return remote.first.map {
+                PlaylistStore.PlaylistCacheEntry(
+                    id = it.id,
+                    name = it.name,
+                    isDefault = it.isDefault
+                )
+            } to remote.second
+        }
+
+        return PlaylistStore.loadCachedPlaylists(this)
+    }
+
+    private suspend fun fetchPlaylistTracksForAuto(playlistId: String): List<PlaylistApi.PlaylistTrack> {
+        val token = PlaylistStore.getToken(this)
+        if (token.isNullOrBlank()) {
+            return PlaylistStore.loadCachedPlaylistTracks(this, playlistId).map { it.toApiTrack() }
+        }
+
+        if (!isOnlineForAuto()) {
+            return PlaylistStore.loadCachedPlaylistTracks(this, playlistId).map { it.toApiTrack() }
+        }
+
+        val remote = runCatching { playlistApi.getPlaylistTracks(token, playlistId) }.getOrNull()
+        if (remote != null) {
+            PlaylistStore.saveCachedPlaylistTracks(this, playlistId, remote)
+            return remote
+        }
+
+        return PlaylistStore.loadCachedPlaylistTracks(this, playlistId).map { it.toApiTrack() }
+    }
+
+    private fun buildAutoPlaylistTrackUri(isMixShows: Boolean, style: String, rawTitle: String): String? {
+        var filename = rawTitle.trim()
+        if (filename.isBlank()) return null
+        if (!filename.lowercase().endsWith(".mp3")) filename += ".mp3"
+        val encoded = Uri.encode(filename)
+        return if (isMixShows) {
+            "http://lradio.in/mp3_lradio/main/podcast/$encoded"
+        } else {
+            val safeStyle = style.trim().ifBlank { "trance" }
+            "http://lradio.in/mp3_lradio/main/base/$safeStyle/$encoded"
+        }
+    }
+
+    private data class CurrentTrackActionInfo(
+        val catalogName: String,
+        val externalId: String
+    )
+
+    private suspend fun resolveCurrentTrackActionInfo(): CurrentTrackActionInfo? {
+        val current = player.currentMediaItem ?: return null
+        val uri = current.localConfiguration?.uri?.toString().orEmpty()
+
+        val catalogName = when {
+            isLiveStreamUri(uri) -> {
+                val title = currentTrackTitle.ifBlank { current.mediaMetadata.title?.toString().orEmpty() }.trim()
+                if (title.isBlank()) return null
+                val meta = runCatching { autoBaseRepo.getMetaFor(title) }.getOrNull()
+                meta?.rawTitle?.trim().takeIf { !it.isNullOrBlank() } ?: title
+            }
+            else -> {
+                val artist = current.mediaMetadata.artist?.toString().orEmpty().trim()
+                val title = current.mediaMetadata.title?.toString().orEmpty().trim()
+                val combined = listOf(artist, title).filter { it.isNotBlank() }.joinToString(" - ").trim()
+                    .ifBlank { current.mediaMetadata.title?.toString().orEmpty().trim() }
+                if (combined.isBlank()) return null
+                val repo = if (isPodcastOrMixshowUri(uri)) autoMixShowsRepo else autoBaseRepo
+                val meta = runCatching { repo.getMetaFor(combined) }.getOrNull()
+                meta?.rawTitle?.trim().takeIf { !it.isNullOrBlank() } ?: combined
+            }
+        }
+
+        val externalId = current.mediaId.takeIf { it.startsWith(MEDIA_ID_PLAYLIST_TRACK_PREFIX) }
+            ?.substringAfterLast("::")
+            ?.takeIf { it.isNotBlank() }
+            ?: PlaylistIds.externalIdFromName(catalogName)
+
+        return CurrentTrackActionInfo(catalogName = catalogName, externalId = externalId)
+    }
+
+    private suspend fun likeCurrentPlayingTrack(): Boolean {
+        val info = resolveCurrentTrackActionInfo() ?: return false
+        return runCatching { sendTrackLike(info.catalogName, delta = 1).ok }.getOrDefault(false)
+    }
+
+    private suspend fun resolveCurrentTrackLikesCount(): Int {
+        val current = player.currentMediaItem ?: return 0
+        val uri = current.localConfiguration?.uri?.toString().orEmpty()
+        if (!isLiveStreamUri(uri)) return 0
+
+        val info = resolveCurrentTrackActionInfo() ?: return 0
+        return runCatching { autoBaseRepo.getMetaFor(info.catalogName)?.likes ?: 0 }.getOrDefault(0)
+    }
+
+    private fun normalizePlaylistTrackNameForCompare(name: String): String {
+        return name.trim()
+            .replace(Regex("""\.mp3$""", RegexOption.IGNORE_CASE), "")
+            .replace("–", "-")
+            .replace("—", "-")
+            .replace(Regex("""[\[\]()]"""), " ")
+            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
+            .replace(Regex("""\s+"""), " ")
+            .lowercase()
+            .trim()
+    }
+
+    private fun playlistTrackMatchesCurrent(track: PlaylistApi.PlaylistTrack, info: CurrentTrackActionInfo): Boolean {
+        val ext = track.externalId.trim()
+        if (ext.isNotBlank() && ext == info.externalId) return true
+        val currentName = normalizePlaylistTrackNameForCompare(info.catalogName)
+        if (currentName.isBlank()) return false
+        val trackName = normalizePlaylistTrackNameForCompare(track.name.orEmpty())
+        if (trackName.isBlank()) return false
+        return trackName == currentName || trackName.contains(currentName) || currentName.contains(trackName)
+    }
+
+    private suspend fun isCurrentTrackInAnyPlaylist(): Boolean {
+        val token = PlaylistStore.getToken(this) ?: return false
+        val info = resolveCurrentTrackActionInfo() ?: return false
+        val pair = runCatching { playlistApi.listPlaylists(token) }.getOrNull() ?: return false
+        val playlists = pair.first
+        pair.second?.let { PlaylistStore.setDefaultPlaylistId(this, it) }
+        for (playlist in playlists) {
+            val tracks = runCatching { playlistApi.getPlaylistTracks(token, playlist.id) }.getOrDefault(emptyList())
+            if (tracks.any { playlistTrackMatchesCurrent(it, info) }) return true
+        }
+        return false
+    }
+
+    private suspend fun addCurrentPlayingTrackToDefaultPlaylist(): Boolean {
+        val token = PlaylistStore.getToken(this) ?: return false
+        val pair = runCatching { playlistApi.listPlaylists(token) }.getOrNull() ?: return false
+        val playlistId = pair.second ?: PlaylistStore.getDefaultPlaylistId(this)
+        if (playlistId.isNullOrBlank()) return false
+        PlaylistStore.setDefaultPlaylistId(this, playlistId)
+        return addResolvedTrackToPlaylist(playlistId)
+    }
+
+    private suspend fun addCurrentPlayingTrackToPlaylist(playlistId: String): Boolean {
+        return addResolvedTrackToPlaylist(playlistId)
+    }
+
+    private suspend fun addResolvedTrackToPlaylist(playlistId: String): Boolean {
+        val token = PlaylistStore.getToken(this) ?: return false
+        val info = resolveCurrentTrackActionInfo() ?: return false
+
+        val ok = runCatching {
+            playlistApi.addTrack(token, playlistId, externalId = info.externalId, name = info.catalogName)
+        }.getOrDefault(false)
+        if (!ok) return false
+
+        val tracks = runCatching { playlistApi.getPlaylistTracks(token, playlistId) }.getOrDefault(emptyList())
+        val order = buildList {
+            add(info.externalId)
+            tracks.forEach { if (it.externalId != info.externalId) add(it.externalId) }
+        }
+        runCatching { playlistApi.reorder(token, playlistId, order) }
+        return true
+    }
+
+    private fun prefs() = getSharedPreferences(MAIN_CACHE_PREFS, Context.MODE_PRIVATE)
+
+    private fun loadEqPrefs() {
+        val p = getSharedPreferences(EQ_PREFS, Context.MODE_PRIVATE)
+        eqEnabled = p.getBoolean(EQ_ENABLED, true)
+        val raw = p.getString(EQ_LEVELS, null)
+        eqLevelsMb = parseIntArray(raw, 10) ?: IntArray(10) { 0 }
+    }
+
+    private fun saveEqPrefs() {
+        val p = getSharedPreferences(EQ_PREFS, Context.MODE_PRIVATE)
+        p.edit()
+            .putBoolean(EQ_ENABLED, eqEnabled)
+            .putString(EQ_LEVELS, eqLevelsMb.joinToString(","))
+            .apply()
+    }
+
+    private fun parseIntArray(raw: String?, size: Int): IntArray? {
+        if (raw.isNullOrBlank()) return null
+        val parts = raw.split(",")
+        if (parts.isEmpty()) return null
+        val arr = IntArray(size) { 0 }
+        for (i in 0 until minOf(size, parts.size)) {
+            arr[i] = parts[i].toIntOrNull() ?: 0
+        }
+        return arr
+    }
+
+// ----------------------------------------------------------------------
+// DynamicsProcessing (reflection-based, tolerant to SDK/OEM API differences)
+// ----------------------------------------------------------------------
+private var dynamicsProcessing: Any? = null
+    private var lastAudioSessionId: Int = 0
+
+private fun releaseDynamicsProcessing() {
+    val dp = dynamicsProcessing ?: return
+    try {
+        dp.javaClass.getMethod("release").invoke(dp)
+    } catch (_: Throwable) {}
+    dynamicsProcessing = null
+}
+
+private fun initDynamicsIfPossible(audioSessionId: Int) {
+        Log.d(TAG_EQ, "initDynamicsIfPossible(audioSessionId=$audioSessionId, eqEnabled=$eqEnabled)")
+        if (!eqEnabled) {
+            // EQ is disabled -> keep audio chain untouched
+            releaseDynamicsProcessing()
+            return
+        }
+    releaseDynamicsProcessing()
+    try {
+        val dpCls = Class.forName("android.media.audiofx.DynamicsProcessing")
+        val cfg = buildDynamicsConfigOrNull(preEqInUse = true, preEqBandCount = 10, channelCount = 2) ?: return
+        val cfgCls = Class.forName("android.media.audiofx.DynamicsProcessing\$Config")
+
+        // Prefer constructor (int priority, int audioSession, Config)
+        val ctor = dpCls.constructors.firstOrNull { c ->
+            val p = c.parameterTypes
+            p.size == 3 &&
+                (p[0] == Int::class.javaPrimitiveType || p[0] == Int::class.java) &&
+                (p[1] == Int::class.javaPrimitiveType || p[1] == Int::class.java) &&
+                p[2].name == cfgCls.name
+        } ?: return
+
+        val dp = ctor.newInstance(0, audioSessionId, cfg)
+        dynamicsProcessing = dp
+
+        try {
+            dpCls.getMethod("setEnabled", Boolean::class.javaPrimitiveType).invoke(dp, true)
+        } catch (_: Throwable) {
+            try {
+                dpCls.methods.firstOrNull { it.name == "setEnabled" && it.parameterTypes.size == 1 }?.invoke(dp, true)
+            } catch (_: Throwable) {}
+        }
+
+        applyEqToDynamicsProcessing()
+    } catch (_: Throwable) {
+        dynamicsProcessing = null
+    }
+}
+
+
+private fun buildDynamicsConfigOrNull(preEqInUse: Boolean, preEqBandCount: Int, channelCount: Int): Any? {
+    // Build a Config that uses ONLY PreEq (no MBC/PostEQ/Limiter) to avoid "sound changes by default".
+    return try {
+        val builderCls = Class.forName("android.media.audiofx.DynamicsProcessing\$Config\$Builder")
+
+        fun tryCtorSignature(): Any? {
+            for (c in builderCls.constructors.sortedByDescending { it.parameterTypes.size }) {
+                val p = c.parameterTypes
+                try {
+                    // Look for the official 9-arg signature:
+                    // (int variant, int channelCount, boolean preEqInUse, int preEqBands,
+                    //  boolean mbcInUse, int mbcBands, boolean postEqInUse, int postEqBands,
+                    //  boolean limiterInUse)
+                    if (p.size == 9 &&
+                        (p[0] == Int::class.javaPrimitiveType || p[0] == Int::class.java) &&
+                        (p[1] == Int::class.javaPrimitiveType || p[1] == Int::class.java) &&
+                        (p[2] == Boolean::class.javaPrimitiveType || p[2] == Boolean::class.java) &&
+                        (p[3] == Int::class.javaPrimitiveType || p[3] == Int::class.java) &&
+                        (p[4] == Boolean::class.javaPrimitiveType || p[4] == Boolean::class.java) &&
+                        (p[5] == Int::class.javaPrimitiveType || p[5] == Int::class.java) &&
+                        (p[6] == Boolean::class.javaPrimitiveType || p[6] == Boolean::class.java) &&
+                        (p[7] == Int::class.javaPrimitiveType || p[7] == Int::class.java) &&
+                        (p[8] == Boolean::class.javaPrimitiveType || p[8] == Boolean::class.java)
+                    ) {
+                        return c.newInstance(
+                            0, // variant
+                            channelCount,
+                            preEqInUse,
+                            preEqBandCount,
+                            false, // mbcInUse
+                            0,     // mbcBands
+                            false, // postEqInUse
+                            0,     // postEqBands
+                            false  // limiterInUse
+                        )
+                    }
+                } catch (_: Throwable) {}
+            }
+            return null
+        }
+
+        fun tryBestEffortCtor(): Any? {
+            // Fallback: try "best effort" by filling args by type order.
+            val ctors = builderCls.constructors.sortedByDescending { it.parameterTypes.size }
+            for (c in ctors) {
+                val p = c.parameterTypes
+                try {
+                    val args = ArrayList<Any?>()
+                    for (t in p) {
+                        args.add(
+                            when {
+                                t == Int::class.javaPrimitiveType || t == Int::class.java -> 0
+                                t == Boolean::class.javaPrimitiveType || t == Boolean::class.java -> false
+                                t == Float::class.javaPrimitiveType || t == Float::class.java -> 0f
+                                t == Double::class.javaPrimitiveType || t == Double::class.java -> 0.0
+                                t == Long::class.javaPrimitiveType || t == Long::class.java -> 0L
+                                else -> null
+                            }
+                        )
+                    }
+                    // try to map: variant + channelCount (if 2+ ints at start)
+                    val intIdx = p.indices.filter { p[it] == Int::class.javaPrimitiveType || p[it] == Int::class.java }
+                    if (intIdx.isNotEmpty()) {
+                        // assume first int is variant if we have many params, else channelCount
+                        if (p.size >= 2) {
+                            args[intIdx[0]] = 0
+                            if (intIdx.size >= 2) args[intIdx[1]] = channelCount
+                        } else {
+                            args[intIdx[0]] = channelCount
+                        }
+                    }
+                    // set first boolean we see to preEqInUse, next ones to false
+                    val boolIdx = p.indices.filter { p[it] == Boolean::class.javaPrimitiveType || p[it] == Boolean::class.java }
+                    if (boolIdx.isNotEmpty()) args[boolIdx[0]] = preEqInUse
+                    // set the first int after that boolean to preEqBandCount if possible
+                    if (boolIdx.isNotEmpty()) {
+                        val after = boolIdx[0] + 1
+                        val nextInt = (after until p.size).firstOrNull { p[it] == Int::class.javaPrimitiveType || p[it] == Int::class.java }
+                        if (nextInt != null) args[nextInt] = preEqBandCount
+                    }
+                    return c.newInstance(*args.toTypedArray())
+                } catch (_: Throwable) {}
+            }
+            return null
+        }
+
+        val builder = tryCtorSignature() ?: tryBestEffortCtor() ?: return null
+
+        // Optional setter-style APIs
+        try { builderCls.methods.firstOrNull { it.name == "setPreferredFrameDuration" && it.parameterTypes.size == 1 }?.invoke(builder, 10.0f) } catch (_: Throwable) {}
+        try { builderCls.methods.firstOrNull { it.name == "setPreEqInUse" && it.parameterTypes.size == 1 }?.invoke(builder, preEqInUse) } catch (_: Throwable) {}
+        try { builderCls.methods.firstOrNull { (it.name == "setPreEqBandCount" || it.name == "setPreEqBandNumber") && it.parameterTypes.size == 1 }?.invoke(builder, preEqBandCount) } catch (_: Throwable) {}
+        // Ensure other stages disabled if setters exist
+        try { builderCls.methods.firstOrNull { it.name == "setMbcInUse" && it.parameterTypes.size == 1 }?.invoke(builder, false) } catch (_: Throwable) {}
+        try { builderCls.methods.firstOrNull { it.name == "setPostEqInUse" && it.parameterTypes.size == 1 }?.invoke(builder, false) } catch (_: Throwable) {}
+        try { builderCls.methods.firstOrNull { it.name == "setLimiterInUse" && it.parameterTypes.size == 1 }?.invoke(builder, false) } catch (_: Throwable) {}
+
+        builderCls.getMethod("build").invoke(builder)
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+/**
+ * Best-effort EQ apply:
+ * - If DynamicsProcessing supports PreEq, try to set per-band gain (dB) using reflection.
+ * - If not supported, quietly no-op.
+ */
+
+
+private fun applyEqToDynamicsProcessing() {
+    if (!eqEnabled) {
+        releaseDynamicsProcessing()
+        return
+    }
+
+    // Ensure DP exists (even if session=0 on some devices)
+    if (dynamicsProcessing == null) {
+        initDynamicsIfPossible(lastAudioSessionId)
+    }
+
+    val dp = dynamicsProcessing ?: return
+    val gainsDb = FloatArray(minOf(10, eqLevelsMb.size)) { i -> eqLevelsMb[i] / 100f }
+
+    try {
+        val dpCls = dp.javaClass
+        try { dpCls.getMethod("setEnabled", Boolean::class.javaPrimitiveType).invoke(dp, true) } catch (_: Throwable) {}
+
+		// Track whether we successfully applied EQ in the reflection paths below.
+		// Used to avoid redundant attempts.
+		var applied = false
+
+
+
+		// ------------------------------------------------------------
+        // Path A (AOSP): getConfig -> edit per-channel bands -> setConfig
+        // ------------------------------------------------------------
+        try {
+            val getConfig = dpCls.methods.firstOrNull { it.name == "getConfig" && it.parameterTypes.isEmpty() }
+            val setConfig = dpCls.methods.firstOrNull { it.name == "setConfig" && it.parameterTypes.size == 1 }
+            if (getConfig != null && setConfig != null) {
+                val cfg = getConfig.invoke(dp) ?: throw IllegalStateException("getConfig returned null")
+                val cfgCls = cfg.javaClass
+
+                val getChannel = cfgCls.methods.firstOrNull {
+                    (it.name == "getChannelByChannelIndex" || it.name == "getChannelByIndex") && it.parameterTypes.size == 1
+                }
+                val setChannel = cfgCls.methods.firstOrNull {
+                    (it.name == "setChannelTo" || it.name == "setChannel") && it.parameterTypes.size >= 2
+                }
+
+                if (getChannel != null) {
+                    var anyChannel = false
+                    for (ch in 0..7) { // probe up to 8 channels, stop when null/exception
+                        val channel = try { getChannel.invoke(cfg, ch) } catch (_: Throwable) { null }
+                        if (channel == null) {
+                            if (ch >= 1) break
+                            else continue
+                        }
+                        anyChannel = true
+                        val chCls = channel.javaClass
+
+                        val getBand = chCls.methods.firstOrNull { it.name == "getPreEqBandByBandIndex" && it.parameterTypes.size == 1 }
+                            ?: chCls.methods.firstOrNull { it.name == "getPreEqBand" && it.parameterTypes.size == 1 }
+                        val setBand = chCls.methods.firstOrNull { it.name == "setPreEqBandByBandIndex" && it.parameterTypes.size >= 2 }
+                            ?: chCls.methods.firstOrNull { it.name == "setPreEqBand" && it.parameterTypes.size >= 2 }
+
+                        if (getBand != null) {
+                            for (i in gainsDb.indices) {
+                                val band = try { getBand.invoke(channel, i) } catch (_: Throwable) { null } ?: continue
+                                val bandCls = band.javaClass
+                                val setGain = bandCls.methods.firstOrNull { it.name == "setGain" && it.parameterTypes.size == 1 }
+                                if (setGain != null) {
+                                    try { setGain.invoke(band, gainsDb[i]) } catch (_: Throwable) {}
+                                }
+                                if (setBand != null) {
+                                    try {
+                                        when (setBand.parameterTypes.size) {
+                                            3 -> setBand.invoke(channel, i, band, true)
+                                            2 -> setBand.invoke(channel, i, band)
+                                            else -> setBand.invoke(channel, band)
+                                        }
+                                    } catch (_: Throwable) {}
+                                }
+                            }
+                            if (setChannel != null) {
+                                try {
+                                    when (setChannel.parameterTypes.size) {
+                                        3 -> setChannel.invoke(cfg, ch, channel, true)
+                                        2 -> setChannel.invoke(cfg, ch, channel)
+                                        else -> setChannel.invoke(cfg, channel)
+                                    }
+                                } catch (_: Throwable) {}
+                            }
+                        }
+                    }
+
+                    if (anyChannel) {
+                        setConfig.invoke(dp, cfg)
+                        applied = true
+                    }
+                }
+            }
+        } catch (_: Throwable) {}
+
+        // ------------------------------------------------------------
+        // Path B (OEM): getPreEqByChannelIndex -> modify -> setPreEq*
+        // ------------------------------------------------------------
+        if (!applied) {
+            try {
+                val getterByCh = dpCls.methods.firstOrNull { it.name == "getPreEqByChannelIndex" && it.parameterTypes.size == 1 }
+                val getterNoCh = dpCls.methods.firstOrNull { it.name == "getPreEq" && it.parameterTypes.isEmpty() }
+                val setterCandidates = dpCls.methods.filter { it.name == "setPreEqByChannelIndex" || it.name == "setPreEq" }
+
+                if (getterByCh != null) {
+                    for (ch in 0..7) {
+                        val preEq = try { getterByCh.invoke(dp, ch) } catch (_: Throwable) { null }
+                        if (preEq == null) {
+                            if (ch >= 1) break
+                            else continue
+                        }
+                        val preEqCls = preEq.javaClass
+                        val setBandGainDirect = preEqCls.methods.firstOrNull {
+                            (it.name == "setBandGain" || it.name == "setBandLevel") && it.parameterTypes.size == 2
+                        }
+
+                        for (i in gainsDb.indices) {
+                            if (setBandGainDirect != null) {
+                                try { setBandGainDirect.invoke(preEq, i, gainsDb[i]) } catch (_: Throwable) {}
+                            } else {
+                                val band = preEqCls.methods.firstOrNull { it.name == "getBand" && it.parameterTypes.size == 1 }?.invoke(preEq, i)
+                                if (band != null) {
+                                    val bandCls = band.javaClass
+                                    val setGain = bandCls.methods.firstOrNull { it.name == "setGain" && it.parameterTypes.size == 1 }
+                                    if (setGain != null) {
+                                        try { setGain.invoke(band, gainsDb[i]) } catch (_: Throwable) {}
+                                    }
+                                }
+                            }
+                        }
+
+                        // push back per channel if possible
+                        for (m in setterCandidates) {
+                            try {
+                                when (m.parameterTypes.size) {
+                                    3 -> { m.invoke(dp, ch, preEq, true); break }
+                                    2 -> {
+                                        if (m.parameterTypes[0] == Int::class.javaPrimitiveType || m.parameterTypes[0] == Int::class.java) {
+                                            m.invoke(dp, ch, preEq); break
+                                        } else {
+                                            m.invoke(dp, preEq, true); break
+                                        }
+                                    }
+                                    1 -> { m.invoke(dp, preEq); break }
+                                }
+                            } catch (_: Throwable) {}
+                        }
+                    }
+                } else if (getterNoCh != null) {
+                    val preEq = getterNoCh.invoke(dp)
+                    if (preEq != null) {
+                        val preEqCls = preEq.javaClass
+                        val setBandGainDirect = preEqCls.methods.firstOrNull {
+                            (it.name == "setBandGain" || it.name == "setBandLevel") && it.parameterTypes.size == 2
+                        }
+                        for (i in gainsDb.indices) {
+                            if (setBandGainDirect != null) {
+                                try { setBandGainDirect.invoke(preEq, i, gainsDb[i]) } catch (_: Throwable) {}
+                            }
+                        }
+                        for (m in setterCandidates) {
+                            try {
+                                when (m.parameterTypes.size) {
+                                    2 -> { m.invoke(dp, preEq, true); break }
+                                    1 -> { m.invoke(dp, preEq); break }
+                                }
+                            } catch (_: Throwable) {}
+                        }
+                    }
+                }
+
+				// no-op: best-effort EQ application
+            } catch (_: Throwable) {}
+        }
+
+        // If nothing applied, leave DP enabled (some OEM paths still affect sound), but no crash.
+    } catch (_: Throwable) {}
+}
+
+    private fun splitArtistTitle(full: String): Pair<String, String> {
+        val s = full.trim()
+        if (s.isBlank()) return "" to ""
+        val parts = s.split(" - ", limit = 2)
+        return if (parts.size == 2) parts[0].trim() to parts[1].trim() else "" to s
+    }
+
+    private fun applyLiveNowPlayingToPlayer(rawTitle: String, artworkUrl: String?) {
+        val current = player.currentMediaItem ?: return
+        val uri = current.localConfiguration?.uri ?: return
+
+        val (artist, title) = splitArtistTitle(rawTitle)
+
+        val mm = MediaMetadata.Builder()
+            .setArtist(artist)
+            .setTitle(title)
+            .apply {
+                if (!artworkUrl.isNullOrBlank()) {
+                    try {
+                        setArtworkUri(Uri.parse(artworkUrl))
+                    } catch (_: Throwable) {}
+                }
+            }
+            .build()
+
+        val updated = MediaItem.Builder()
+            .setUri(uri)
+            .setMediaId(current.mediaId)
+            .setMediaMetadata(mm)
+            .build()
+
+        // Replace without interrupting playback (live stream keeps same URI).
+        try {
+            player.replaceMediaItem(player.currentMediaItemIndex, updated)
+        } catch (_: Throwable) {
+            // Fallback: ignore
+        }
+    }
+
+
+
+    private fun normalizeKey(s: String): String =
+        s.trim()
+            .replace("\u00A0", " ")
+            .replace(Regex("""\s+"""), " ")
+            .lowercase()
+
+    private fun loadCachedNowPlaying() {
+        val p = prefs()
+        liveNowKey = p.getString(KEY_NOW_KEY, "") ?: ""
+        liveArtworkUrl = p.getString(KEY_NOW_ART_URL, null)?.takeIf { it.isNotBlank() }
+    }
+
+    private fun saveCachedNowPlaying(nowKey: String, artworkUrl: String?) {
+        prefs().edit()
+            .putString(KEY_NOW_KEY, nowKey)
+            .putString(KEY_NOW_ART_URL, artworkUrl ?: "")
+            .apply()
+    }
+
+
+    private fun handleLiveTrackUpdate(
+        rawTitle: String,
+        triggerArtworkRefresh: Boolean = true,
+        preferredArtworkUrl: String? = null,
+        allowWhenIdleFromMain: Boolean = false
+    ) {
+        val title = sanitizeIcyTitle(rawTitle)
+        if (title.isBlank() || !shouldDisplayTrack(title)) return
+
+        val currentUri = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
+        val canAcceptFromMainWhileIdle = allowWhenIdleFromMain && currentUri.isBlank()
+        if (!isLiveStreamUri(currentUri) && !canAcceptFromMainWhileIdle) return
+
+        val nowKey = normalizeKey(title)
+        if (preferredArtworkUrl != null) {
+            val normalizedArtworkUrl = preferredArtworkUrl.trim().takeIf { it.isNotBlank() }
+            if (nowKey.isNotBlank()) {
+                liveNowKey = nowKey
+                liveArtworkUrl = normalizedArtworkUrl
+                saveCachedNowPlaying(nowKey, normalizedArtworkUrl)
+            }
+            if (!normalizedArtworkUrl.isNullOrBlank()) {
+                liveArtworkBitmap = null
+            }
+        }
+
+        if (title != currentTrackTitle) {
+            currentTrackTitle = title
+            // IMPORTANT: do not switch to the fallback radio logo immediately.
+            // Keep the previous artwork visible while we resolve the next cover,
+            // then apply/broadcast the new artwork once it is actually found.
+            updateNowPlayingMetadata(title, liveArtworkBitmap)
+            refreshNowPlayingCommandButtons()
+        } else if (!preferredArtworkUrl.isNullOrBlank()) {
+            updateNowPlayingMetadata(title, liveArtworkBitmap)
+            refreshNowPlayingCommandButtons()
+        }
+
+        if (triggerArtworkRefresh && preferredArtworkUrl.isNullOrBlank()) {
+            serviceScope.launch {
+                refreshNowPlayingArtworkIfNeeded(title)
+            }
+        }
+    }
+
+    private fun registerTrackReceiver() {
+        trackReceiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                if (intent?.action != ACTION_UPDATE_TRACK) return
+                handleLiveTrackUpdate(
+                    rawTitle = intent.getStringExtra(EXTRA_TRACK_TITLE).orEmpty(),
+                    preferredArtworkUrl = intent.getStringExtra(EXTRA_ARTWORK_URL),
+                    allowWhenIdleFromMain = true
+                )
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(trackReceiver, IntentFilter(ACTION_UPDATE_TRACK), Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(trackReceiver, IntentFilter(ACTION_UPDATE_TRACK))
+        }
+    }
+
+    
+
+private fun isPodcastOrMixshowUri(uri: String): Boolean {
+    val u = uri.lowercase()
+    return u.contains("/mp3_lradio/main/podcast/")
+}
+
+private fun isLiveStreamUri(uri: String): Boolean {
+    // Live stream endpoints (HQ/LQ)
+    return uri.contains("91.200.41.23:8000") || uri.contains("91.200.41.23:8002")
+}
+
+private fun shouldDisplayTrack(title: String): Boolean {
+        val t = title.lowercase()
+        return !(
+            t.contains("perebivka") ||
+                t.contains("short") ||
+                t.contains("chas")
+            )
+    }
+
+    private fun startSongPolling() {
+        if (songPollFuture != null) return
+
+        songPollFuture = songPollExecutor.scheduleAtFixedRate(
+            {
+                // Only do background comparison/updates when actually streaming (playing)
+                if (!player.isPlaying) return@scheduleAtFixedRate
+
+                val currentUri = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
+                if (!isLiveStreamUri(currentUri)) return@scheduleAtFixedRate
+
+                val titleRaw = fetchCurrentSongTitle() ?: return@scheduleAtFixedRate
+                mainHandler.post {
+                    handleLiveTrackUpdate(titleRaw)
+                }
+            },
+            0L,
+            SONG_POLL_INTERVAL_SECONDS,
+            TimeUnit.SECONDS
+        )
+    }
+
+    private suspend fun refreshNowPlayingArtworkIfNeeded(trackTitle: String) {
+        // If we're playing a podcast episode, do NOT override its metadata with radio polling.
+        val currentUri = player.currentMediaItem?.localConfiguration?.uri?.toString().orEmpty()
+        // If we are not playing the live radio stream (e.g., podcast/mixshow), do NOT override its metadata with radio polling.
+        if (!isLiveStreamUri(currentUri)) return
+
+        val nowKey = normalizeKey(trackTitle)
+        if (nowKey.isBlank()) return
+
+        // Only re-fetch artwork when title changed compared to our cached base
+        if (nowKey == liveNowKey && liveArtworkBitmap != null) {
+            // Still ensure session metadata is up to date
+            updateNowPlayingMetadata(trackTitle, liveArtworkBitmap)
+            refreshNowPlayingCommandButtons()
+            return
+        }
+
+        if (liveArtworkRefreshInFlightKey == nowKey) return
+        liveArtworkRefreshInFlightKey = nowKey
+
+        try {
+            val (artist, title) = splitArtistTitle(trackTitle)
+
+            val artworkUrl = runCatching {
+                ArtworkRepository.findArtworkUrlHighRes(artist, title)
+                    ?: ArtworkRepository.findArtworkUrl(artist, title)
+            }.getOrNull()
+            liveNowKey = nowKey
+            liveArtworkUrl = artworkUrl
+            liveArtworkBitmap = null // will be reloaded
+
+            // Persist so Main screen can show it instantly even offline
+            saveCachedNowPlaying(nowKey, artworkUrl)
+
+            // Download bitmap for lock screen / notification large icon
+            val bmp = withContext(Dispatchers.IO) {
+                if (artworkUrl.isNullOrBlank()) null else downloadBitmap(artworkUrl)
+            }
+            // Guard: title may have changed while artwork was downloading. Don't apply stale cover.
+            if (normalizeKey(currentTrackTitle) != nowKey) return
+            liveArtworkBitmap = bmp
+
+            // Update lock screen (MediaSession metadata) + refresh notification icon
+            updateNowPlayingMetadata(trackTitle, bmp)
+            refreshNowPlayingCommandButtons()
+            /* no-op: MediaSessionService notification */
+        } finally {
+            if (liveArtworkRefreshInFlightKey == nowKey) {
+                liveArtworkRefreshInFlightKey = null
+            }
+        }
+    }
+
+    private fun updateNowPlayingMetadata(trackTitle: String, artwork: Bitmap?) {
+        val current = player.currentMediaItem ?: return
+        val uri = current.localConfiguration?.uri ?: return
+
+        // Avoid replacing the media item if the metadata hasn't changed.
+        // Replacing the MediaItem can fire onMediaItemTransition() which, on some OEM ROMs,
+        // leads to a rapid notification update loop ("Media noti enqueue rate ... Shedding").
+        val currentMd = current.mediaMetadata
+        val currentArtist = currentMd.artist?.toString().orEmpty()
+        val currentTitle = currentMd.title?.toString().orEmpty()
+        val currentArtUri = currentMd.artworkUri?.toString().orEmpty()
+        val hasArtData = try { currentMd.artworkData != null } catch (_: Throwable) { false }
+
+        val targetArtUri = liveArtworkUrl?.takeIf { it.isNotBlank() }.orEmpty()
+        val cleanedTitle = sanitizeIcyTitle(trackTitle)
+        val sameCore = (currentTitle == cleanedTitle) && (currentArtist == "Lugaradio")
+        val sameArtwork = when {
+            artwork != null -> hasArtData // bitmap path uses artworkData
+            targetArtUri.isNotBlank() -> currentArtUri == targetArtUri
+            else -> hasArtData // fallback logo uses artworkData
+        }
+        if (sameCore && sameArtwork) return
+
+        val builder = MediaMetadata.Builder()
+            .setTitle(cleanedTitle)
+            .setArtist("Lugaradio")
+
+        // For live stream we attach artwork to MediaMetadata so OneUI can render it.
+        // IMPORTANT: do NOT force the fallback logo into artworkData if we have a real artwork URL but the bitmap
+        // hasn't been downloaded yet — otherwise the card may stay on the logo forever.
+        when {
+            artwork != null && !artwork.isRecycled -> {
+                val bytes = bitmapToPngBytes(artwork)
+                if (bytes != null) {
+                    builder.setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                }
+            }
+            !liveArtworkUrl.isNullOrBlank() -> {
+                builder.setArtworkUri(Uri.parse(liveArtworkUrl))
+            }
+            else -> {
+                val fbBytes = bitmapToPngBytes(fallbackArtworkBitmap)
+                if (fbBytes != null) {
+                    builder.setArtworkData(fbBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                }
+            }
+        }
+
+        val updated = MediaItem.Builder()
+            .setUri(uri)
+            .setMediaMetadata(builder.build())
+            .build()
+
+        try {
+            player.replaceMediaItem(player.currentMediaItemIndex, updated)
+        } catch (_: Exception) {
+            // Fallback: do nothing
+        }
+    }
+
+    private fun bitmapToPngBytes(bitmap: Bitmap): ByteArray? {
+        return try {
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun downloadBitmap(urlStr: String): Bitmap? {
+        return try {
+            val url = URL(urlStr)
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6000
+                readTimeout = 6000
+                doInput = true
+            }
+            conn.inputStream.use { BitmapFactory.decodeStream(it) }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun stopSongPolling() {
+        songPollFuture?.cancel(true)
+        songPollFuture = null
+    }
+
+    private fun fetchCurrentSongTitle(): String? {
+        return try {
+            val url = URL(CURRENT_SONG_URL)
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4000
+                readTimeout = 4000
+                requestMethod = "GET"
+                setRequestProperty("Accept", "text/plain")
+            }
+            conn.inputStream.bufferedReader().use { it.readText().trim() }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun unregisterTrackReceiver() {
+        trackReceiver?.let {
+            try {
+                unregisterReceiver(it)
+            } catch (_: Exception) {
+            }
+        }
+        trackReceiver = null
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibraryService.MediaLibrarySession? = session
+
+    override fun onDestroy() {
+        unregisterTrackReceiver()
+        stopSongPolling()
+        bitmapExecutor.shutdownNow()
+        songPollExecutor.shutdownNow()
+        serviceScope.coroutineContext.cancel()
+        session.release()
+        player.release()
+        super.onDestroy()
+    }
+    /**
+     * Убираем префикс станции из ICY title.
+     *
+     * Встречаются варианты:
+     * - "LUGA RADIO\\ Artist - Title"
+     * - "LUGARADIO\\ Artist - Title"
+     * - "LUGA  RADIO - Artist - Title"
+     */
+    private fun sanitizeIcyTitle(raw: String): String {
+        val s = raw.trim()
+        if (s.isBlank()) return s
+
+        // Fast check: starts with LUGA RADIO (with/without spaces)
+        val head = s.take(32)
+        val normalizedHead = head.uppercase().replace(" ", "")
+        if (!normalizedHead.startsWith("LUGARADIO")) return s
+
+        val up = s.uppercase()
+        val radioIdx = up.indexOf("RADIO")
+        val scanFrom = if (radioIdx >= 0) radioIdx + "RADIO".length else 0
+
+        var i = scanFrom
+        while (i < s.length) {
+            val c = s[i]
+            if (c.isWhitespace() || c == '\\' || c == '/' || c == ':' || c == ';' || c == '|' || c == '-') i++
+            else break
+        }
+        return s.substring(i).trim()
+    }
+
+
+}

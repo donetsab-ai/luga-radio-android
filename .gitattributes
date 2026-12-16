@@ -1,0 +1,18 @@
+# Normalize line endings
+* text=auto
+
+# Gradle wrapper scripts must keep their own line endings
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+*.bat text eol=crlf
+*.sh text eol=lf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.jar binary
+*.apk binary
+*.db binary

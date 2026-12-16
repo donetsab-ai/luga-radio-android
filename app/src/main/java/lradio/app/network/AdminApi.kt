@@ -1,0 +1,60 @@
+package lradio.app.network
+
+import android.content.Context
+import org.json.JSONObject
+
+/**
+ * Admin endpoints of the site (same calls as the web admin panel):
+ *  - admin_tools.php?section=<section>  (GET lists, POST actions)
+ *  - admin_stats.php?days=14            (listener statistics)
+ *  - admin_mail.php?action=<action>     (e-mail broadcast)
+ */
+object AdminApi {
+    suspend fun getTools(
+        context: Context,
+        section: String,
+        query: String = "",
+        token: String
+    ): SiteApi.JsonResponse = SiteApi.getJson(
+        context,
+        "admin_tools.php?section=${SiteApi.enc(section)}$query",
+        bearer = token
+    )
+
+    suspend fun postTools(
+        context: Context,
+        body: JSONObject,
+        token: String
+    ): SiteApi.JsonResponse = SiteApi.postJson(
+        context,
+        "admin_tools.php",
+        body,
+        bearer = token
+    )
+
+    suspend fun getStats(context: Context, days: Int, token: String): SiteApi.JsonResponse =
+        SiteApi.getJson(context, "admin_stats.php?days=$days", bearer = token)
+
+    suspend fun getMail(context: Context, action: String, token: String): SiteApi.JsonResponse =
+        SiteApi.getJson(context, "admin_mail.php?action=${SiteApi.enc(action)}", bearer = token)
+
+    suspend fun postMail(
+        context: Context,
+        action: String,
+        body: JSONObject,
+        token: String
+    ): SiteApi.JsonResponse = SiteApi.postJson(
+        context,
+        "admin_mail.php?action=${SiteApi.enc(action)}",
+        body,
+        bearer = token
+    )
+
+    /** Human message for an admin response error (site error codes/strings). */
+    fun errorMessage(res: SiteApi.JsonResponse): String {
+        val j = res.json
+        val code = j?.optString("error")?.takeIf { it.isNotBlank() }
+        val msg = j?.optString("message")?.takeIf { it.isNotBlank() }
+        return msg ?: code ?: res.error ?: "Request failed (HTTP ${res.code})"
+    }
+}

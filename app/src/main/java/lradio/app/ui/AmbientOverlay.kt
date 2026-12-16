@@ -1,0 +1,237 @@
+package lradio.app.ui
+
+import android.provider.Settings
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
+import java.time.LocalTime
+import java.util.Random
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.sin
+
+/**
+ * Automatic night scrim + warm twilight tint (site --night / --twilight), drawn at the root
+ * above the whole UI. The factor is recomputed every 30 seconds from the device clock.
+ */
+@Composable
+fun AmbientOverlay(modifier: Modifier = Modifier) {
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            tick++
+        }
+    }
+    val night = remember(tick) { computeNightFactor(LocalTime.now()) }
+    val twilight = (1f - abs(2f * night - 1f)).coerceIn(0f, 1f)
+    Canvas(modifier = modifier.fillMaxSize()) {
+        // Night tint (site --night) + warm horizon tint (site --twilight), applied like a dark scrim.
+        if (night > 0.01f) {
+            drawRect(
+                color = Color(0xFF07101C).copy(alpha = night * 0.42f),
+                size = Size(size.width, size.height)
+            )
+        }
+        if (twilight > 0.01f) {
+            drawRect(
+                color = Color(0xFFFF7A2F).copy(alpha = twilight * 0.08f),
+                size = Size(size.width, size.height)
+            )
+        }
+    }
+}
+
+/**
+ * Seasonal particles and the big soft gradient blobs from the site page background.
+ * Drawn inside the content area (above the screen background, below the header and the player
+ * bar), so particles start under them and never cross the menu. Night fades both layers.
+ */
+@Composable
+fun AmbientBackdrop(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            tick++
+        }
+    }
+    val month = remember(tick) { java.time.LocalDate.now().monthValue }
+    val night = remember(tick) { computeNightFactor(LocalTime.now()) }
+    val animationsEnabled = remember {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
+        }.getOrDefault(true)
+    }
+
+    val transition = rememberInfiniteTransition(label = "ambientBackdrop")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 38_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ambientPhase"
+    )
+    val fall by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 16_000, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ambientFall"
+    )
+
+    // Season from the device month, same shapes/palette as the site: snow, petals, fireflies, leaves.
+    val color = when (month) {
+        12, 1, 2 -> Color.White.copy(alpha = 0.82f)
+        3, 4, 5 -> Color(0xFFFFC0CB).copy(alpha = 0.80f)
+        6, 7, 8 -> Color(0xFFFFE082).copy(alpha = 0.88f)
+        else -> Color(0xFFD6763A).copy(alpha = 0.82f)
+    }
+    val particleCount = when (month) {
+        12, 1, 2 -> 24
+        3, 4, 5 -> 12
+        6, 7, 8 -> 10
+        else -> 14
+    }
+    val baseRadius = when (month) {
+        12, 1, 2 -> 1.6f
+        3, 4, 5 -> 2.6f
+        6, 7, 8 -> 1.7f
+        else -> 2.8f
+    }
+    val rising = month == 6 || month == 7 || month == 8
+
+    val particles = remember(month) {
+        val rnd = Random(month.toLong() * 7919L)
+        List(particleCount) {
+            FloatArray(5).also { a ->
+                a[0] = rnd.nextFloat()                      // start x (0..1)
+                a[1] = rnd.nextFloat()                      // start y (0..1)
+                a[2] = 0.22f + rnd.nextFloat() * 0.55f      // speed multiplier
+                a[3] = -0.30f + rnd.nextFloat() * 0.60f     // horizontal drift
+                a[4] = 0.65f + rnd.nextFloat() * 0.85f      // size scale
+            }
+        }
+    }
+
+    val blobAlpha = (1f - night * 0.5f).coerceIn(0f, 1f)
+    val particleAlpha = (1f - night * 0.2f).coerceIn(0f, 1f)
+
+    Canvas(modifier = modifier.fillMaxSize().clipToBounds()) {
+        val w = size.width
+        val h = size.height
+        if (w < 2f || h < 2f) return@Canvas
+        val unit = max(w, h)
+
+        // Five large chaotic gradient blobs (site .ambient-orb): faint, slow, never dominant.
+        // NOTE: only when the canvas has a sane height. When the content area collapses
+        // (e.g. the EQ panel is open in landscape), blob radius (0.34 * max(w, h)) becomes much
+        // bigger than the canvas and the radial-gradient shader rendered as huge black circles
+        // that covered the whole screen. Also clipToBounds() keeps them inside the content.
+        if (blobAlpha > 0.01f && h >= 160f) {
+            val twoPi = (2.0 * PI).toFloat()
+            val p = if (animationsEnabled) phase else 0f
+            blob(
+                Offset(w * 0.10f + sin(p * twoPi) * w * 0.045f, h * 0.06f + cos(p * twoPi * 0.8f) * h * 0.03f),
+                unit * 0.34f, Color(0xFFF97519), 0.30f * blobAlpha
+            )
+            blob(
+                Offset(w * 0.92f + sin((p + 0.35f) * twoPi) * w * 0.035f, h * 0.42f + cos((p + 0.2f) * twoPi) * h * 0.04f),
+                unit * 0.36f, Color(0xFFFF5527), 0.24f * blobAlpha
+            )
+            blob(
+                Offset(w * 0.40f + sin((p + 0.6f) * twoPi) * w * 0.04f, h * 0.96f + cos((p + 0.5f) * twoPi) * h * 0.03f),
+                unit * 0.34f, Color(0xFFBC0000), 0.26f * blobAlpha
+            )
+            blob(
+                Offset(w * 0.56f + cos((p + 0.8f) * twoPi) * w * 0.04f, h * 0.52f + sin((p + 0.7f) * twoPi) * h * 0.04f),
+                unit * 0.27f, Color(0xFFFFA945), 0.18f * blobAlpha
+            )
+            blob(
+                Offset(w * 0.80f + sin((p + 1.1f) * twoPi) * w * 0.03f, h * 0.10f + cos((p + 1.0f) * twoPi) * h * 0.03f),
+                unit * 0.25f, Color(0xFFFF5034), 0.20f * blobAlpha
+            )
+        }
+
+        if (!animationsEnabled) return@Canvas
+
+        particles.forEach { pt ->
+            val t = ((pt[1] + fall * pt[2]) % 1f + 1f) % 1f
+            val y = if (rising) (1f - t) * h else t * h
+            val x = (((pt[0] + fall * pt[3]) % 1f + 1f) % 1f) * w
+            drawCircle(
+                color = color.copy(alpha = (color.alpha * particleAlpha).coerceIn(0f, 1f)),
+                radius = baseRadius * pt[4],
+                center = Offset(x, y)
+            )
+        }
+    }
+}
+
+/**
+ * One soft radial blob: bright core, wide falloff, fully transparent edge.
+ * NOTE: the outer stop uses the SAME rgb with alpha 0 (not Color.Transparent = transparent black),
+ * otherwise some GPUs interpolate the gradient through black and show dark rings/circles.
+ */
+private fun DrawScope.blob(center: Offset, radius: Float, color: Color, alpha: Float) {
+    val a = alpha.coerceIn(0f, 1f)
+    if (a <= 0.004f || radius <= 1f || radius.isNaN() || center.x.isNaN() || center.y.isNaN()) return
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(color.copy(alpha = a), color.copy(alpha = a * 0.42f), color.copy(alpha = 0f)),
+            center = center,
+            radius = radius
+        ),
+        radius = radius,
+        center = center
+    )
+}
+
+/**
+ * Night factor 0..1 (same windows and smoothing as the site's ambient.js):
+ *  day 07:30-17:30 -> 0
+ *  sunset 17:30-21:00 -> smooth ramp up
+ *  night 21:00-05:00 -> 1
+ *  dawn 05:00-07:30 -> smooth ramp down
+ */
+fun computeNightFactor(time: LocalTime): Float {
+    val hour = time.hour + time.minute / 60f
+    return when {
+        hour < 5f || hour >= 21f -> 1f
+        hour < 7.5f -> 1f - smoothStep((hour - 5f) / 2.5f)
+        hour < 17.5f -> 0f
+        else -> smoothStep((hour - 17.5f) / 3.5f)
+    }.coerceIn(0f, 1f)
+}
+
+private fun smoothStep(t: Float): Float {
+    val x = t.coerceIn(0f, 1f)
+    return x * x * (3f - 2f * x)
+}
