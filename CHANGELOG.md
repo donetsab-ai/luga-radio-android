@@ -1,3 +1,11 @@
+## [3.03] - 2026-12-16
+
+### Changed
+- Admin → Mailing: the recipients list is now a **separate scrollable block** (max 240 dp ≈ 5 rows, thin border, own scroll) instead of stretching the whole screen; added a "N of M shown" counter and a "No recipients match …" hint for the filter.
+
+### Other
+- Version bumped to 3.03 (`versionCode 27`, `versionName 1.0.26`).
+
 ## [3.02] - 2026-12-16
 
 ### Added

@@ -1,3 +1,7 @@
+## Version 3.03 (2026-12-16)
+- Admin → Mailing: recipients list is a bounded scrollable block (max 240 dp) with "N of M shown" counter and "No recipients match …" hint.
+- Version bumped to 3.03 (`versionCode 27`, `versionName 1.0.26`).
+
 ## Version 3.02 (2026-12-16)
 - Admin → Mailing rebuilt like the site: recipients + "Send to all" + filter, subject, HTML editor with toolbar (B/I/U/Link/Image/emoji), preview, "Send test to me", batched Send loop with per-address log.
 - Admin → Guest DJs: filters (status counts, genre, search), detail screen with status buttons, links, artwork, editable submission, notes, public DJ profile and publish-mix blocks.

@@ -265,38 +265,68 @@ internal fun AdminMailSection(token: String) {
                 Text("Send to all (${users.size})", color = Color.White, fontSize = 12.sp, lineHeight = 15.sp)
             }
             AdminField(value = query, onChange = { query = it }, label = "Filter by name or e-mail")
-            filteredUsers.forEach { u ->
-                val name = u.optString("username")
-                val checked = sendAll || selected.contains(name)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = !sendAll) {
-                            selected = if (selected.contains(name)) selected - name else selected + name
-                        }
-                        .padding(vertical = 1.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = checked,
-                        enabled = !sendAll,
-                        onCheckedChange = { c ->
-                            selected = if (c) selected + name else selected - name
-                        }
-                    )
-                    Text(name, color = Color.White, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1)
-                    Spacer(Modifier.width(6.dp))
+            // Recipients live in their own scrollable block (max ~5 rows) so a large user base
+            // does not turn the mailing screen into an endless list.
+            val recipientsShape = RoundedCornerShape(8.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 240.dp)
+                    .clip(recipientsShape)
+                    .background(Color.White.copy(alpha = 0.03f))
+                    .border(1.dp, Color.White.copy(alpha = 0.10f), recipientsShape)
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 4.dp, vertical = 2.dp)
+            ) {
+                if (!loading && filteredUsers.isEmpty() && users.isNotEmpty()) {
                     Text(
-                        text = u.optString("email"),
-                        color = Color(0xFFC0B4B1),
-                        fontSize = 10.sp,
-                        lineHeight = 13.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
+                        text = "No recipients match \"${query.trim()}\".",
+                        color = Color.White.copy(alpha = 0.75f),
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                     )
                 }
+                filteredUsers.forEach { u ->
+                    val name = u.optString("username")
+                    val checked = sendAll || selected.contains(name)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !sendAll) {
+                                selected = if (selected.contains(name)) selected - name else selected + name
+                            }
+                            .padding(vertical = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = checked,
+                            enabled = !sendAll,
+                            onCheckedChange = { c ->
+                                selected = if (c) selected + name else selected - name
+                            }
+                        )
+                        Text(name, color = Color.White, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 1)
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            text = u.optString("email"),
+                            color = Color(0xFFC0B4B1),
+                            fontSize = 10.sp,
+                            lineHeight = 13.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
+            Text(
+                text = "${filteredUsers.size} of ${users.size} shown",
+                color = Color(0xFFC0B4B1),
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
             Text(
                 text = "Message",
                 color = Color(0xFFFFF6F1),
