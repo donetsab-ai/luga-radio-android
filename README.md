@@ -1,3 +1,10 @@
+## Version 3.01 (2026-12-16)
+- Admin → Users: opaque user dialog card + interactive avatar cropper (pinch zoom, drag to centre, Center reset, 512 px JPEG upload).
+- Admin → Air Schedule rebuilt like the site: days with counts, expandable show cards (logo/time/title/author, day chips, time, title, DJ, Week 1–4, description, Change logo with crop, Save/Delete) + "+ Add show on <Day>".
+- Admin → Chat moderation: emoji/GIF rendering like the chat, inline Edit (Save/Cancel) and Delete.
+- Admin → Geography restyled: stat cards, password form + "Run sampler now", footnotes, country rows with flags.
+- Version bumped to 3.01 (`versionCode 25`, `versionName 1.0.24`).
+
 ## Version 3.00 (2026-12-16)
 - Admin → Users: search field by name, avatars + last-login in rows, row click opens a user details dialog (avatar "Change photo" upload via `admin_tools.php?action=user_avatar`, e-mail, country, access level User/Admin/Pro, new password, dates, Save user, Delete user with confirmation).
 - Version bumped to 3.00 (`versionCode 24`, `versionName 1.0.23`).

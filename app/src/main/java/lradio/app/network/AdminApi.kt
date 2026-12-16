@@ -52,6 +52,26 @@ object AdminApi {
         bearer = token
     )
 
+    /**
+     * Upload a show logo (site admin action: POST admin_tools.php?action=show_logo&author=...,
+     * multipart field "avatar"). The server centre-crops it to a 512 px JPEG in img/shows/.
+     */
+    suspend fun postShowLogo(
+        context: Context,
+        author: String,
+        jpegBytes: ByteArray,
+        token: String
+    ): SiteApi.JsonResponse = SiteApi.postMultipart(
+        context = context,
+        path = "admin_tools.php?action=show_logo&author=${SiteApi.enc(author)}",
+        fields = emptyMap(),
+        fileField = "avatar",
+        fileName = "avatar.jpg",
+        fileBytes = jpegBytes,
+        fileMime = "image/jpeg",
+        bearer = token
+    )
+
     suspend fun getStats(context: Context, days: Int, token: String): SiteApi.JsonResponse =
         SiteApi.getJson(context, "admin_stats.php?days=$days", bearer = token)
 

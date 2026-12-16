@@ -1,8 +1,6 @@
 package lradio.app.screens
 
-import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -46,9 +44,7 @@ import coil.compose.AsyncImage
 import coil.compose.AsyncImagePainter
 import kotlinx.coroutines.launch
 import lradio.app.network.AdminApi
-import lradio.app.ui.SiteCard
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -80,18 +76,14 @@ internal fun AdminUserDialog(
     var busy by remember(username) { mutableStateOf(false) }
     var uploading by remember(username) { mutableStateOf(false) }
     var confirmDelete by remember(username) { mutableStateOf(false) }
+    // Picked image waiting to be cropped (zoom / centre) before upload.
+    var cropBitmap by remember(username) { mutableStateOf<Bitmap?>(null) }
+    var cropTick by remember(username) { mutableStateOf(0) }
 
-    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun uploadAvatar(bytes: ByteArray) {
         uploading = true
         status = "Uploading photo\u2026"
         scope.launch {
-            val bytes = prepareAdminAvatarJpeg(context, uri)
-            if (bytes == null) {
-                status = "Could not read the selected image."
-                uploading = false
-                return@launch
-            }
             val res = runCatching { AdminApi.postUserAvatar(context, username, bytes, token) }.getOrNull()
             val j = res?.json
             if (res == null || j == null || !j.optBoolean("ok", false)) {
@@ -101,6 +93,32 @@ internal fun AdminUserDialog(
                 onAvatarChanged()
             }
             uploading = false
+        }
+    }
+
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val bmp = decodeAdminImage(context, uri)
+        if (bmp == null) {
+            status = "Could not read the selected image."
+        } else {
+            cropBitmap = bmp
+            cropTick++
+        }
+    }
+
+    // Crop step: zoom / centre the picture, then upload the visible square.
+    val bitmapToCrop = cropBitmap
+    if (bitmapToCrop != null) {
+        androidx.compose.runtime.key(cropTick) {
+            AvatarCropDialog(
+                bitmap = bitmapToCrop,
+                onCancel = { cropBitmap = null },
+                onCropped = { bytes ->
+                    cropBitmap = null
+                    uploadAvatar(bytes)
+                }
+            )
         }
     }
     fun saveUser() {
@@ -152,7 +170,15 @@ internal fun AdminUserDialog(
     }
 
     Dialog(onDismissRequest = { if (!busy && !uploading) onDismiss() }) {
-        SiteCard(modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp)) {
+        val cardShape = RoundedCornerShape(12.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 620.dp)
+                .clip(cardShape)
+                .background(Color(0xFF331313))
+                .border(1.dp, Color.White.copy(alpha = 0.12f), cardShape)
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -366,34 +392,3 @@ internal fun AdminUserAvatar(
     )
 }
 
-/**
- * Decodes the picked image, centre-crops it to a square and returns JPEG bytes ([size] px),
- * so the server gets a small supported image (site admin crops the same way server-side).
- */
-private fun prepareAdminAvatarJpeg(context: Context, uri: Uri, size: Int = 512): ByteArray? {
-    return try {
-        val resolver = context.contentResolver
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
-        var sample = 1
-        val minSide = minOf(bounds.outWidth, bounds.outHeight)
-        while (minSide / (sample * 2) >= size) sample *= 2
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = sample
-            inPreferredConfig = Bitmap.Config.ARGB_8888
-        }
-        val src = resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) } ?: return null
-        val side = minOf(src.width, src.height)
-        val square = Bitmap.createBitmap(src, (src.width - side) / 2, (src.height - side) / 2, side, side)
-        val scaled = Bitmap.createScaledBitmap(square, size, size, true)
-        val out = ByteArrayOutputStream()
-        scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
-        if (scaled !== square) scaled.recycle()
-        if (square !== src) square.recycle()
-        src.recycle()
-        out.toByteArray()
-    } catch (_: Throwable) {
-        null
-    }
-}

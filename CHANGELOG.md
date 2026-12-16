@@ -1,3 +1,19 @@
+## [3.01] - 2026-12-16
+
+### Added
+- Admin → Users: **avatar cropper** (`screens/AvatarCropDialog.kt`) — after picking a photo you can pinch-zoom, drag to centre, reset ("Center") and apply; "Use photo" uploads a 512 px square JPEG.
+- Admin → Air Schedule rebuilt like the web admin (`screens/AdminScheduleSection.kt`): shows grouped by day (heading + count), expandable show cards with logo, time, title and author, full editor inside (day chips, time, title, DJ/author, "Broadcast weeks" Week 1–4, description, Change logo with crop, Save show / Delete show with confirmation) and a "+ Add show on <Day>" card per day (`add_schedule` / `update_schedule` / `delete_schedule`, `weeks` passed as an array like the site).
+- Admin → Chat moderation (`screens/AdminChatSection.kt`): messages render exactly like in the chat (emoji gifs, inline GIF tiles, `<b>` prefix via the shared `MessageBasicText`), inline **Edit** (pencil → textarea → Save/Cancel, `action=update_chat`) and Delete (`action=delete_chat`).
+- Admin → Geography restyled after the site (`screens/AdminGeoSection.kt`): 5 stat cards (listeners now, countries 24 h, samples 24 h, cached addresses, lookup queue), password block with "Run sampler now" link, password-source / last-run / collection footnotes and country rows with flags + "N now · M / 24 h".
+- `AdminApi.postShowLogo(...)` for the show logo upload (`admin_tools.php?action=show_logo&author=…`), shared admin widgets (`screens/AdminWidgets.kt`: icon button, multiline field, stat card, footnote, flag, show logo).
+
+### Changed
+- User details dialog now has a solid (opaque) card background instead of the translucent `SiteCard` — no more see-through look over the admin list.
+- Chat rendering helpers (`MsgSeg`, `MessageBasicText`, `parseToSegmentsWithBoldPrefix`) are now `internal` so the admin chat uses the same emoji/GIF renderer.
+
+### Other
+- Version bumped to 3.01 (`versionCode 25`, `versionName 1.0.24`).
+
 ## [3.00] - 2026-12-16
 
 ### Added

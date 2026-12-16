@@ -414,7 +414,7 @@ fun MiniChatBlock(
         // Thin loading bar (same as full chat)
         RefreshBar(isLoading = isLoading, colors = colors)
 
-        // Messages (newest on top) — only last 5
+        // Messages (newest on top) â€” only last 5
         val visible = remember(messages, maxMessages) { messages.take(maxMessages) }
         if (visible.isEmpty() && !isLoading) {
             Box(
@@ -651,7 +651,7 @@ private fun Avatar(
         }
     )
         val flag = countryFlagEmoji(countryCode)
-        if (countryCode != null && flag != "🏳️") {
+        if (countryCode != null && flag != "ðŸ³ï¸") {
             BasicText(flag, style = TextStyle(fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f)))
         }
     }
@@ -678,14 +678,14 @@ private val CHAT_SMILEYS: List<Pair<String, String>> = listOf(
 
 private val SMILEY_TOKENS = CHAT_SMILEYS.map { it.first }
 
-private sealed class MsgSeg {
+internal sealed class MsgSeg {
     data class Plain(val text: String, val bold: Boolean = false) : MsgSeg()
     data class Smiley(val url: String) : MsgSeg()
     data class Gif(val url: String) : MsgSeg()
 }
 
 @Composable
-private fun MessageBasicText(text: String, colors: ChatUiColors) {
+internal fun MessageBasicText(text: String, colors: ChatUiColors) {
     val segments = remember(text) { parseToSegmentsWithBoldPrefix(text) }
 
     WrapLayout(
@@ -744,7 +744,7 @@ private fun MessageBasicText(text: String, colors: ChatUiColors) {
 /**
  * If message starts with <b>..</b>, that prefix is bold. Also replaces tokens with smiley gifs.
  */
-private fun parseToSegmentsWithBoldPrefix(raw: String): List<MsgSeg> {
+internal fun parseToSegmentsWithBoldPrefix(raw: String): List<MsgSeg> {
     var s = raw
     var boldPrefix: String? = null
 
