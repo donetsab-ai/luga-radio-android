@@ -2,12 +2,10 @@ package lradio.app.screens
 
 import android.content.Context
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
@@ -19,7 +17,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -38,7 +35,6 @@ import lradio.app.playlists.PlaylistStore
 import lradio.app.ui.SiteActionButton
 import lradio.app.ui.SharePreviewDialog
 import lradio.app.ui.siteCoverFrame
-import lradio.app.util.ShareCard
 import lradio.app.util.ShareRequest
 import lradio.app.util.ShareUtils
 
@@ -91,7 +87,7 @@ fun TrackPageScreen(
             ?: findEpisodeAsTrack(trackName)
 
         // Site track page data (data-url / data-cover) — the same source the web page uses.
-        val pageMedia = runCatching { BattleRepository.trackMedia(context, trackName) }.getOrNull()
+        val pageMedia = runCatching { BattleRepository.trackMedia(trackName) }.getOrNull()
         if (found == null) {
             // Fallback 1: track DB meta (base.txt via TrackBaseRepository, fuzzy matching).
             val meta = runCatching { TrackBaseRepository().getMetaFor(trackName) }.getOrNull()
@@ -129,7 +125,7 @@ fun TrackPageScreen(
         val title = found.trackTitle
         // If the first page lookup missed the name variant, retry with the resolved catalog name.
         val media2 = if (pageMedia?.audioUrl.isNullOrBlank() || pageMedia?.coverUrl.isNullOrBlank()) {
-            runCatching { BattleRepository.trackMedia(context, found.rawTitle) }.getOrNull()
+            runCatching { BattleRepository.trackMedia(found.rawTitle) }.getOrNull()
         } else null
         resolvedAudioUrl = (pageMedia?.audioUrl ?: media2?.audioUrl)?.takeIf { it.isNotBlank() }
         coverUrl = (pageMedia?.coverUrl ?: media2?.coverUrl)?.takeIf { it.isNotBlank() }

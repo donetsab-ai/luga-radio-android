@@ -1,3 +1,8 @@
+## Version 3.09 (2026-12-16)
+- Rotation (portrait ⇄ landscape) keeps the activity alive (`configChanges` in the manifest) — forms, dialogs, expanded rows, chat input and navigation keep their data; layout just re-flows.
+- Warnings cleanup: removed unused parameters/variables, redundant safe calls, `tools:replace` on RadioService and 90 unused imports (zero Kotlin compiler warnings).
+- Version bumped to 3.09 (`versionCode 33`, `versionName 1.0.32`).
+
 ## Version 3.08 (2026-12-16)
 - Fixed missing cover in Top 40 share card: `ShareCard.downloadBitmap` supports local cached artwork URIs (`file://`, `content://`, file paths) in addition to http(s); Top 40 prefers the remote artwork URL.
 - Version bumped to 3.08 (`versionCode 32`, `versionName 1.0.31`).

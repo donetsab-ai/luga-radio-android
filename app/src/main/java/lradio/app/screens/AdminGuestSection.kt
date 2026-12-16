@@ -387,7 +387,7 @@ private fun AdminGuestDetail(id: String, title: String, token: String, onBack: (
                     }
                 }
                 if (st == "approved" || st == "rejected") {
-                    val tpl = d?.optJSONObject("mail")?.optJSONObject(st)
+                    val tpl = d.optJSONObject("mail")?.optJSONObject(st)
                     if (tpl != null) {
                         val email = sub.optString("email")
                         Text(
@@ -575,7 +575,7 @@ private fun AdminGuestDetail(id: String, title: String, token: String, onBack: (
                                 .put("socials", JSONObject().apply { fSocials.forEach { (k, v) -> put(k, v.trim()) } })
                             post(body, "Profile saved.")
                         }
-                        val djUrl = d?.optString("dj_url").orEmpty()
+                        val djUrl = d.optString("dj_url").orEmpty()
                         if (dj != null && djUrl.isNotBlank()) {
                             Text(
                                 text = "Open profile \u2197",
@@ -650,7 +650,7 @@ private fun AdminGuestDetail(id: String, title: String, token: String, onBack: (
                                         post(JSONObject().put("action", "gdj_unpublish").put("id", id), "Mix unpublished.")
                                     }
                                 )
-                                val mixUrl = d?.optString("mix_url_public").orEmpty()
+                                val mixUrl = d.optString("mix_url_public").orEmpty()
                                 if (mixUrl.isNotBlank()) {
                                     Text(
                                         text = "Open mix page \u2197",

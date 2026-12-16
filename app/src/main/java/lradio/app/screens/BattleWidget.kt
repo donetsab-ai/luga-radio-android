@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -89,8 +88,8 @@ fun MainBattleWidget(
     // Resolve real covers from the site's track page (the battle API only returns a placeholder path).
     LaunchedEffect(battle?.battleId) {
         val bb = battle ?: return@LaunchedEffect
-        mediaA = runCatching { BattleRepository.trackMedia(context, bb.trackA.displayName) }.getOrNull()
-        mediaB = runCatching { BattleRepository.trackMedia(context, bb.trackB.displayName) }.getOrNull()
+        mediaA = runCatching { BattleRepository.trackMedia(bb.trackA.displayName) }.getOrNull()
+        mediaB = runCatching { BattleRepository.trackMedia(bb.trackB.displayName) }.getOrNull()
     }
 
     val b = battle ?: return

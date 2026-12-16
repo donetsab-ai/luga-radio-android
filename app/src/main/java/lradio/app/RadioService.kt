@@ -1,8 +1,6 @@
 package lradio.app
 import android.util.Log
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -15,7 +13,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import androidx.core.app.NotificationCompat
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
@@ -26,7 +23,6 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaSession.ConnectionResult
-import androidx.media3.session.SessionCommands
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
@@ -645,7 +641,6 @@ class RadioService : MediaLibraryService() {
         val uri = current.localConfiguration?.uri?.toString().orEmpty()
         val mediaId = current.mediaId.orEmpty()
         val isPlaylistTrack = mediaId.startsWith(MEDIA_ID_PLAYLIST_TRACK_PREFIX)
-        val playlistName = current.mediaMetadata.albumTitle?.toString().orEmpty().trim()
         if (isLiveStreamUri(uri) && !isPlaylistTrack) {
             currentLiveTrackLikesCount = maxOf(currentLiveTrackLikesCount, resolveCurrentTrackLikesCount())
             currentTrackInAnyPlaylist = isCurrentTrackInAnyPlaylist()

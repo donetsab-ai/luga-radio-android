@@ -95,7 +95,7 @@ object BattleRepository {
      * Resolves the real cover and audio URL of a track the same way the site does on its track
      * page (`data-cover` / `data-url` attributes). Cached in memory per track (incl. misses).
      */
-    suspend fun trackMedia(context: Context, displayName: String): TrackMedia {
+    suspend fun trackMedia(displayName: String): TrackMedia {
         val clean = displayName.trim().replace(Regex("(?i)\\.mp3$"), "").trim()
         if (clean.isBlank()) return TrackMedia(null, null)
         val key = clean.lowercase()

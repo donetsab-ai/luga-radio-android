@@ -30,7 +30,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.animation.AnimatedContent
@@ -39,12 +38,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -73,7 +67,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import java.net.HttpURLConnection
 import java.net.URL
-import java.time.Year
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -95,8 +88,6 @@ import androidx.core.content.ContextCompat
 import lradio.app.R
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.IconButton
@@ -118,7 +109,6 @@ import lradio.app.auth.AuthStore
 import lradio.app.auth.AuthRepository
 import lradio.app.auth.UserSession
 import lradio.app.analytics.AnalyticsLogger
-import lradio.app.network.AirBaseShowRepository
 import coil.compose.AsyncImage
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -154,12 +144,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.util.lerp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.unit.DpOffset
-import lradio.app.ui.LRadioPopupMenu
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
-import androidx.compose.ui.unit.IntOffset
 import lradio.app.ui.LRadioOverlayMenu
 import androidx.compose.ui.layout.positionInRoot
 import android.os.Handler

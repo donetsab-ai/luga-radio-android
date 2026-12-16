@@ -25,7 +25,6 @@ import lradio.app.ui.SiteLiveStatsRow
 import lradio.app.ui.SiteSectionHeading
 import lradio.app.ui.siteCoverFrame
 import lradio.app.util.CalendarIcs
-import lradio.app.util.ShareCard
 import lradio.app.util.ShareRequest
 import lradio.app.util.ShareUtils
 import java.time.temporal.TemporalAdjusters
@@ -34,7 +33,6 @@ import java.time.DayOfWeek
 import lradio.app.network.sendTrackLike
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -55,7 +53,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import lradio.app.R
-import lradio.app.network.AirBaseShowRepository
 import lradio.app.network.BattleRepository
 import lradio.app.network.Top40Repository
 import lradio.app.network.ArtworkRepository
@@ -69,8 +66,6 @@ import java.nio.charset.StandardCharsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.dimensionResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.HorizontalDivider
@@ -94,7 +89,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.text.style.TextOverflow
@@ -122,31 +116,22 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import org.json.JSONArray
-import android.app.DownloadManager
-import android.net.Uri
-import android.os.Environment
 import android.widget.Toast
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.AcUnit
-import androidx.compose.material.icons.filled.ArrowForwardIos
-import androidx.compose.animation.AnimatedVisibility
 import java.time.ZonedDateTime
 import java.time.ZoneOffset
 import lradio.app.network.AirBaseScheduleRepository
 import lradio.app.ui.GeoListenersBlock
-import java.time.LocalDate
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.Dp
@@ -520,7 +505,6 @@ val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCA
     // UI state
     var isRefreshingInternal by remember { mutableStateOf(false) }
     var isUserRefreshing by remember { mutableStateOf(false) }
-    var errorText by remember { mutableStateOf<String?>(null) }
 
     // Cached/persisted state
     var artworkUrl by remember { mutableStateOf<String?>(null) }
@@ -763,7 +747,6 @@ todayMixShowModels = all.mapNotNull { e ->
     suspend fun refreshHistoryOnce(showIndicator: Boolean) {
         if (isRefreshingInternal) return
         isRefreshingInternal = true
-        errorText = null
         if (showIndicator) isUserRefreshing = true
 
         try {
@@ -776,9 +759,8 @@ todayMixShowModels = all.mapNotNull { e ->
                 lastHistorySig = sig
                 saveHistory(context, newList, sig)
             }
-        } catch (t: Throwable) {
-            // Keep cached UI; just show an error
-            errorText = t.message ?: "Failed to refresh"
+        } catch (_: Throwable) {
+            // Keep the cached UI when the stream server cannot be reached.
         } finally {
             isRefreshingInternal = false
             if (showIndicator) isUserRefreshing = false
@@ -977,8 +959,6 @@ todayMixShowModels = all.mapNotNull { e ->
         val threshold = ZonedDateTime.now(ZoneOffset.UTC).minusMonths(4).toEpochSecond()
         added >= threshold
     } ?: false
-    val heroMetaNote: String? = errorText
-
     fun openNowPlayingComments() {
         if (nowPlaylistCatalogName.isNotBlank()) onOpenTrack(nowPlaylistCatalogName)
     }
@@ -1072,8 +1052,7 @@ todayMixShowModels = all.mapNotNull { e ->
                     onDislike = { dislikeNowPlaying() },
                     onAddToPlaylist = { addNowPlayingToPlaylist() },
                     onShare = { shareNowPlaying() },
-                    onOpenComments = { openNowPlayingComments() },
-                    metaNote = heroMetaNote
+                    onOpenComments = { openNowPlayingComments() }
                 )
 
                 EqualHeightTwoColumnRow(
@@ -1179,8 +1158,7 @@ todayMixShowModels = all.mapNotNull { e ->
                         onDislike = { dislikeNowPlaying() },
                         onAddToPlaylist = { addNowPlayingToPlaylist() },
                         onShare = { shareNowPlaying() },
-                        onOpenComments = { openNowPlayingComments() },
-                        metaNote = heroMetaNote
+                        onOpenComments = { openNowPlayingComments() }
                     )
                 }
 
@@ -1301,8 +1279,7 @@ private fun NowPlayingHeroPanel(
     onDislike: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onShare: () -> Unit,
-    onOpenComments: () -> Unit,
-    metaNote: String?
+    onOpenComments: () -> Unit
 ) {
     SiteHeroPanel(
         modifier = modifier,
@@ -1339,8 +1316,7 @@ private fun NowPlayingHeroPanel(
                     onDislike = onDislike,
                     onAddToPlaylist = onAddToPlaylist,
                     onShare = onShare,
-                    onOpenComments = onOpenComments,
-                    metaNote = metaNote
+                    onOpenComments = onOpenComments
                 )
             }
         } else {
@@ -1377,8 +1353,7 @@ private fun NowPlayingHeroPanel(
                 onDislike = onDislike,
                 onAddToPlaylist = onAddToPlaylist,
                 onShare = onShare,
-                onOpenComments = onOpenComments,
-                metaNote = metaNote
+                onOpenComments = onOpenComments
             )
         }
     }
@@ -1447,8 +1422,7 @@ private fun HeroDetails(
     onDislike: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onShare: () -> Unit,
-    onOpenComments: () -> Unit,
-    metaNote: String?
+    onOpenComments: () -> Unit
 ) {
     Column(modifier = modifier) {
         SiteHeroEyebrow()

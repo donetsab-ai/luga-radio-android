@@ -11,7 +11,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -40,7 +39,6 @@ import lradio.app.network.TrackCatalogRepository
 import lradio.app.playlists.PlaylistStore
 import lradio.app.ui.SiteCard
 import lradio.app.ui.SiteSectionHeading
-import lradio.app.util.ShareUtils
 
 /** Track Battle (site 7.12): daily A/B battle, voting, results, history, track nominations. */
 @Composable
@@ -72,8 +70,8 @@ fun BattleScreen(
     // Real covers + audio URLs come from the site's track page (battle API returns only a placeholder).
     LaunchedEffect(battle?.battleId) {
         val bb = battle ?: return@LaunchedEffect
-        mediaA = runCatching { BattleRepository.trackMedia(context, bb.trackA.displayName) }.getOrNull()
-        mediaB = runCatching { BattleRepository.trackMedia(context, bb.trackB.displayName) }.getOrNull()
+        mediaA = runCatching { BattleRepository.trackMedia(bb.trackA.displayName) }.getOrNull()
+        mediaB = runCatching { BattleRepository.trackMedia(bb.trackB.displayName) }.getOrNull()
     }
 
     var history by remember { mutableStateOf<List<BattleInfo>>(emptyList()) }

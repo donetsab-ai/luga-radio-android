@@ -40,14 +40,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import lradio.app.network.PodcastMainRepository
-import lradio.app.network.AirBaseScheduleRepository
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.ContentScale
@@ -63,10 +59,8 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import lradio.app.util.ShareUtils
-import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
-import java.nio.charset.StandardCharsets
 import lradio.app.network.sendTrackLike
 import androidx.compose.foundation.layout.width
 import androidx.media3.session.MediaController
@@ -74,7 +68,6 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import android.net.Uri
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.ui.text.style.TextAlign
 import lradio.app.playlists.PlaylistIds
 import androidx.compose.foundation.layout.wrapContentWidth

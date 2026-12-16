@@ -1,3 +1,12 @@
+## [3.09] - 2026-12-16
+
+### Fixed
+- Rotating the device (portrait ⇄ landscape) no longer recreates the activity: `MainActivity` now handles `orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode` in `android:configChanges`, so the UI is re-laid out in place — entered data (forms, dialogs, expanded rows, chat input, About contact form, admin fields, share previews), navigation state and playback UI survive the rotation instead of looking like an app restart.
+- Compiler/manifest warnings cleaned up: removed unused `metaNote`/`errorText` plumbing in the hero panel, unused `playlistName` in `RadioService`, unused `context` parameter of `BattleRepository.trackMedia`, `PlaylistStore.saveToken` now stores the token expiry (`getTokenExpiresAt`), redundant safe calls in the Guest DJ detail, `tools:replace="android:permission"` on `RadioService`, and 90 unused imports across 17 files. `gradlew compileDebugKotlin` now builds with zero warnings.
+
+### Other
+- Version bumped to 3.09 (`versionCode 33`, `versionName 1.0.32`).
+
 ## [3.08] - 2026-12-16
 
 ### Fixed

@@ -7,6 +7,7 @@ import org.json.JSONObject
 object PlaylistStore {
     private const val PREF = "lradio_playlist"
     private const val KEY_TOKEN = "token"
+    private const val KEY_TOKEN_EXPIRES = "token_expires_at"
     private const val KEY_DEFAULT_ID = "default_id"
     private const val KEY_CACHED_PLAYLISTS = "cached_playlists"
     private const val KEY_CACHED_DEFAULT_ID = "cached_default_id"
@@ -31,8 +32,14 @@ object PlaylistStore {
 
 
     fun saveToken(context: Context, token: String, expiresAtSec: Long = 0L) {
-        setToken(context, token)
+        p(context).edit()
+            .putString(KEY_TOKEN, token)
+            .putLong(KEY_TOKEN_EXPIRES, expiresAtSec)
+            .apply()
     }
+
+    /** Expiry (unix seconds) of the stored API token; 0 when unknown. */
+    fun getTokenExpiresAt(context: Context): Long = p(context).getLong(KEY_TOKEN_EXPIRES, 0L)
 
     fun getDefaultPlaylistId(context: Context): String? = p(context).getString(KEY_DEFAULT_ID, null)
     fun setDefaultPlaylistId(context: Context, id: String) { p(context).edit().putString(KEY_DEFAULT_ID, id).apply() }
