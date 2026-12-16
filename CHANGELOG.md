@@ -1,3 +1,16 @@
+## [3.11] - 2026-12-16
+
+### Changed
+- **My Playlists page rebuilt like the website** (`screens/MyPlaylistScreen.kt`, site `index.php?page=playlists`):
+  - the default playlist (`default`) is **opened automatically** when the section is entered (falls back to the first playlist), and is shown as **"Lradio Best"** (display only — the server still stores `default`);
+  - top heading row "My Playlists" with a **playlist dropdown** (site `#playlist-select`: dark rounded box + menu; current playlist highlighted in orange) that switches between the user's playlists, and a **"+ New"** button that opens the create-playlist dialog (the newly created playlist opens right away, like on the site);
+  - the selected playlist's header now shows its name + Edit (for user playlists) + Refresh instead of the back arrow; the card grid of playlists was removed (the dropdown replaces it);
+  - `displayPlaylistName` is used everywhere (list, selector, details header) so the default playlist never appears as "default"/"Main".
+
+### Other
+- Removed the now-unused `summer.jpg` and `mixshows_cover.png` drawables; `lintDebug` stays at 0 issues.
+- Version bumped to 3.11 (`versionCode 35`, `versionName 1.0.34`).
+
 ## [3.10] - 2026-12-16
 
 ### Fixed

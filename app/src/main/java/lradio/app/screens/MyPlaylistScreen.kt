@@ -2,7 +2,6 @@ package lradio.app.screens
 
 import android.content.Context
 import android.content.Intent
-import android.content.res.Configuration
 import android.app.DownloadManager
 import android.os.Environment
 import android.widget.Toast
@@ -13,6 +12,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
@@ -23,15 +23,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.AnimatedVisibility
@@ -41,6 +39,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -58,6 +57,8 @@ import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,7 +80,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -96,7 +96,6 @@ import lradio.app.R
 import lradio.app.RadioService
 import lradio.app.playlists.PlaylistApi
 import lradio.app.playlists.PlaylistStore
-import kotlin.math.absoluteValue
 import android.net.Uri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -223,7 +222,7 @@ var loadingPlaylists by remember { mutableStateOf(false) }
     var editName by remember { mutableStateOf("") }
     var confirmDeleteTarget by remember { mutableStateOf<PlaylistApi.Playlist?>(null) }
 
-    fun refreshPlaylists(selectIfMissing: Boolean = true) {
+    fun refreshPlaylists() {
         scope.launch {
             loadingPlaylists = true
             val (list, def) = if (isOnline) {
@@ -245,16 +244,24 @@ var loadingPlaylists by remember { mutableStateOf(false) }
                 saveCachedPlaylists(context, playlists, defaultId)
             }
 
-            // Do not auto-open a playlist when entering "My Playlists".
-            // If we are already inside a playlist details view, keep it only if it still exists.
-            if (selectIfMissing && openState.openedPlaylistId != null) {
+            // Keep an already opened playlist only if it still exists.
+            if (openState.openedPlaylistId != null) {
                 val current = openState.openedPlaylistId
-                val use = when {
-                    current != null && list.any { it.id == current } -> current
-                    else -> null
+                if (current != null && playlists.any { it.id == current }) {
+                    openState.openedPlaylistName = playlists.firstOrNull { it.id == current }
+                        ?.let { displayPlaylistName(it) } ?: openState.openedPlaylistName
+                } else {
+                    openState.openedPlaylistId = null
                 }
-                openState.openedPlaylistId = use
-                openState.openedPlaylistName = list.firstOrNull { it.id == use }?.let { displayPlaylistName(it) } ?: openState.openedPlaylistName
+            }
+            // Like the website: when My Playlists opens, the default playlist ("Lradio Best")
+            // is selected right away; otherwise fall back to the first playlist.
+            if (openState.openedPlaylistId == null && playlists.isNotEmpty() && initialPlaylistId.isNullOrBlank()) {
+                val auto = playlists.firstOrNull { it.id == defaultId }
+                    ?: playlists.firstOrNull { it.isDefault }
+                    ?: playlists.first()
+                openState.openedPlaylistId = auto.id
+                openState.openedPlaylistName = displayPlaylistName(auto)
             }
             loadingPlaylists = false
         }
@@ -271,7 +278,8 @@ var loadingPlaylists by remember { mutableStateOf(false) }
             }
             tracks.clear()
             tracks.addAll(list)
-            openState.openedPlaylistName = playlists.firstOrNull { it.id == pid }?.name ?: openState.openedPlaylistName
+            openState.openedPlaylistName = playlists.firstOrNull { it.id == pid }?.let { displayPlaylistName(it) }
+                ?: openState.openedPlaylistName
             if (isOnline) {
                 saveCachedPlaylistTracks(context, pid, list)
             }
@@ -280,7 +288,7 @@ var loadingPlaylists by remember { mutableStateOf(false) }
     }
 
     // Initial load (do NOT auto-open any playlist; start from the grid)
-    LaunchedEffect(Unit) { refreshPlaylists(selectIfMissing = false) }
+    LaunchedEffect(Unit) { refreshPlaylists() }
     LaunchedEffect(openState.openedPlaylistId) {
         // only refresh tracks if we are in details view (playlist selected)
         if (openState.openedPlaylistId != null) refreshTracks(openState.openedPlaylistId)
@@ -330,7 +338,7 @@ var loadingPlaylists by remember { mutableStateOf(false) }
         val obs = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 isOnline = isDeviceOnline(context)
-                refreshPlaylists(selectIfMissing = false)
+                refreshPlaylists()
                 if (openState.openedPlaylistId != null) refreshTracks(openState.openedPlaylistId)
             }
         }
@@ -357,11 +365,16 @@ var loadingPlaylists by remember { mutableStateOf(false) }
                     if (name.isBlank()) return@TextButton
                     scope.launch {
                         runCatching { api.createPlaylist(token, name) }
-                            .onSuccess {
+                            .onSuccess { created ->
                                 Toast.makeText(context, "Playlist created", Toast.LENGTH_SHORT).show()
                                 createName = ""
                                 showCreate = false
-                                refreshPlaylists(selectIfMissing = false)
+                                refreshPlaylists()
+                                if (created != null) {
+                                    openState.openedPlaylistId = created.id
+                                    openState.openedPlaylistName = displayPlaylistName(created)
+                                    PlaylistStore.setDefaultPlaylistId(context, created.id)
+                                }
                             }
                             .onFailure {
                                 Toast.makeText(context, "Failed to create playlist", Toast.LENGTH_SHORT).show()
@@ -409,7 +422,7 @@ var loadingPlaylists by remember { mutableStateOf(false) }
                                     Toast.makeText(context, "Playlist renamed", Toast.LENGTH_SHORT).show()
                                     if (openState.openedPlaylistId == target.id) openState.openedPlaylistName = name
                                     editTarget = null
-                                    refreshPlaylists(selectIfMissing = false)
+                                    refreshPlaylists()
                                 } else {
                                     Toast.makeText(context, "Failed to rename playlist", Toast.LENGTH_SHORT).show()
                                 }
@@ -455,7 +468,7 @@ var loadingPlaylists by remember { mutableStateOf(false) }
                                 // close details if deleted
                                 if (openState.openedPlaylistId == delTarget.id) openState.openedPlaylistId = null
                                 confirmDeleteTarget = null
-                                refreshPlaylists(selectIfMissing = true)
+                                refreshPlaylists()
                             }
                             .onFailure {
                                 Toast.makeText(context, "Failed to delete playlist", Toast.LENGTH_SHORT).show()
@@ -467,174 +480,171 @@ var loadingPlaylists by remember { mutableStateOf(false) }
         )
     }
 
-    // UI
-    // Do not apply global padding here: the Main screen sections are edge-aligned,
-    // and extra padding makes playlists look too inset and too far from the top player.
-    Box(modifier = Modifier.fillMaxSize()) {
-        if (openState.openedPlaylistId == null) {
-            PlaylistsGridView(
-                playlists = playlists,
-                loading = loadingPlaylists && playlists.isEmpty(),
-                onRefresh = { refreshPlaylists(selectIfMissing = false) },
-                onCreate = { showCreate = true },
-                onOpen = { pl ->
-                    openState.openedPlaylistId = pl.id
-                    openState.openedPlaylistName = pl.name
-                    PlaylistStore.setDefaultPlaylistId(context, pl.id)
-                },
-                onEdit = { pl ->
-                    editName = pl.name
-                    editTarget = pl
-                }
-            )
-        } else {
-            PlaylistDetailsView(
-                controller = controller,
-                token = token,
-                api = api,
-                playlists = playlists,
-                openState = openState,
-                playlistId = openState.openedPlaylistId ?: "",
-                playlistName = openState.openedPlaylistName.ifBlank { "Playlist" },
-                loadingTracks = loadingTracks && tracks.isEmpty(),
-                tracks = tracks,
-                isOnline = isOnline,
-                onBack = { openState.openedPlaylistId = null },
-                onRefresh = { refreshTracks(openState.openedPlaylistId) }
-            )
-        }
+    fun openPlaylist(pl: PlaylistApi.Playlist) {
+        openState.openedPlaylistId = pl.id
+        openState.openedPlaylistName = displayPlaylistName(pl)
+        PlaylistStore.setDefaultPlaylistId(context, pl.id)
     }
-}
 
-@Composable
-private fun PlaylistsGridView(
-    playlists: List<PlaylistApi.Playlist>,
-    loading: Boolean,
-    onRefresh: () -> Unit,
-    onCreate: () -> Unit,
-    onOpen: (PlaylistApi.Playlist) -> Unit,
-    onEdit: (PlaylistApi.Playlist) -> Unit
-) {
-    val cfg = LocalConfiguration.current
-    val columns = if (cfg.orientation == Configuration.ORIENTATION_LANDSCAPE) 4 else 2
+    val openedPlaylist = playlists.firstOrNull { it.id == openState.openedPlaylistId }
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    // UI — site layout (index.php?page=playlists): "My Playlists" heading with the playlist
+    // selector and "+ New" on the right, the selected playlist (default = "Lradio Best") below.
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF8E1414))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Text(
-                text = "Playlists",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                text = "My Playlists",
                 color = Color.White,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
             )
-            IconButton(onClick = onRefresh) { Icon(Icons.Filled.Refresh, contentDescription = "Refresh", modifier = Modifier.size(18.dp), tint = Color.White) }
-            IconButton(onClick = onCreate) { Icon(Icons.Filled.Add, contentDescription = "Create", modifier = Modifier.size(18.dp), tint = Color.White) }
+            PlaylistSelector(
+                playlists = playlists,
+                selectedId = openState.openedPlaylistId,
+                onSelect = { pl -> openPlaylist(pl) }
+            )
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 42.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color(0xFFF97519))
+                    .clickable { showCreate = true }
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = "New playlist",
+                    tint = Color(0xFF2A100F),
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    text = "New",
+                    color = Color(0xFF2A100F),
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+            }
         }
 
-        if (loading) {
-            Text("Loading...", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        if (playlists.isEmpty() && !loading) {
-            Text("No playlists yet. Tap + to create one.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columns),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.fillMaxSize()
-        ) {
-            items(playlists, key = { it.id }) { pl ->
-                PlaylistCoverCard(
-                    playlist = pl,
-                    onOpen = { onOpen(pl) },
-                    onEdit = { onEdit(pl) }
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                openState.openedPlaylistId != null -> PlaylistDetailsView(
+                    controller = controller,
+                    token = token,
+                    api = api,
+                    playlists = playlists,
+                    openState = openState,
+                    playlistId = openState.openedPlaylistId ?: "",
+                    playlistName = openState.openedPlaylistName.ifBlank { "Playlist" },
+                    loadingTracks = loadingTracks && tracks.isEmpty(),
+                    tracks = tracks,
+                    isOnline = isOnline,
+                    onEdit = if (openedPlaylist != null && !openedPlaylist.isDefault) {
+                        {
+                            editName = openedPlaylist.name
+                            editTarget = openedPlaylist
+                        }
+                    } else {
+                        null
+                    },
+                    onRefresh = {
+                        refreshPlaylists()
+                        refreshTracks(openState.openedPlaylistId)
+                    }
+                )
+                loadingPlaylists -> Text(
+                    text = "Loading your playlists\u2026",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(16.dp)
+                )
+                else -> Text(
+                    text = "No playlists yet. Create one to start saving mixes.",
+                    color = Color.White.copy(alpha = 0.85f),
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(16.dp)
                 )
             }
         }
     }
 }
 
+/** Site-like playlist selector (#playlist-select): rounded dark box + dropdown menu. */
 @Composable
-private fun PlaylistCoverCard(
-    playlist: PlaylistApi.Playlist,
-    onOpen: () -> Unit,
-    onEdit: () -> Unit
+private fun PlaylistSelector(
+    playlists: List<PlaylistApi.Playlist>,
+    selectedId: String?,
+    onSelect: (PlaylistApi.Playlist) -> Unit
 ) {
-    val coverRes = remember(playlist.id, playlist.name, playlist.isDefault) {
-        // Force dedicated covers for special playlists
-        when {
-            // Default/Main playlist (often stored as name = "default") should always show the logo without crop/zoom
-            playlist.isDefault || playlist.name.trim().equals("default", ignoreCase = true) || playlist.name.trim().equals("Main", ignoreCase = true) -> {
-                R.drawable.lugaradio_white
-            }
-            // MixShows should always use its dedicated cover
-            playlist.name.trim().equals("MixShows", ignoreCase = true) -> {
-                R.drawable.mixshows_cover
-            }
-            else -> {
-                // Pick one of bundled images deterministically
-                val all = listOf(
-                    R.drawable.summer,
-                    R.drawable.lugaradio_white,
-                    R.drawable.fonniz
-                )
-                val idx = (playlist.id.hashCode().absoluteValue % all.size)
-                all[idx]
-            }
-        }
-    }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(170.dp)
-            .clickable { onOpen() },
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0x11000000))
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            Image(
-                painter = painterResource(id = coverRes),
-                contentDescription = "Playlist cover",
-                // For the Main playlist (logo), avoid zoom/crop that made it look stretched.
-                contentScale = if (playlist.isDefault || playlist.name.trim().equals("default", ignoreCase = true) || playlist.name.trim().equals("Main", ignoreCase = true)) ContentScale.Crop else ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(0.dp)
+    var expanded by remember { mutableStateOf(false) }
+    val selected = playlists.firstOrNull { it.id == selectedId }
+    val shape = RoundedCornerShape(9.dp)
+    Box {
+        Row(
+            modifier = Modifier
+                .heightIn(min = 42.dp)
+                .clip(shape)
+                .background(Color(0xFF282223))
+                .border(1.dp, Color(255, 235, 222, 51), shape)
+                .clickable(enabled = playlists.isNotEmpty()) { expanded = true }
+                .padding(start = 10.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = selected?.let { displayPlaylistName(it) } ?: "Choose playlist",
+                color = Color(0xFFFFF6F1),
+                fontSize = 13.sp,
+                lineHeight = 16.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
             )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                imageVector = Icons.Filled.ExpandMore,
+                contentDescription = "Choose playlist",
+                tint = Color(0xFFFFF6F1),
+                modifier = Modifier.size(18.dp)
+            )
+        }
 
-            // Top-right edit
-            if (!playlist.isDefault && !playlist.name.trim().equals("default", ignoreCase = true)) {
-                IconButton(
-                onClick = onEdit,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(6.dp)
-                    .size(34.dp)
-                    .background(Color(0x66000000), RoundedCornerShape(12.dp))
-            ) {
-                Icon(Icons.Filled.Edit, contentDescription = "Edit", tint = Color.White)
-            }
-            }
-
-
-            // Bottom title bar
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .background(Color(0x77000000))
-                    .padding(horizontal = 10.dp, vertical = 8.dp)
-            ) {
-                Text(
-                    text = displayPlaylistName(playlist),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = if (playlist.isDefault) FontWeight.Bold else FontWeight.Medium,
-                    color = Color.White,
-                    fontSize = 13.sp
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.background(Color(0xFF282223))
+        ) {
+            playlists.forEach { pl ->
+                val isSel = pl.id == selectedId
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            text = displayPlaylistName(pl),
+                            color = if (isSel) Color(0xFFF97519) else Color(0xFFFFF6F1),
+                            fontSize = 13.sp,
+                            lineHeight = 16.sp,
+                            fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    },
+                    onClick = {
+                        expanded = false
+                        onSelect(pl)
+                    }
                 )
             }
         }
@@ -653,7 +663,7 @@ private fun PlaylistDetailsView(
     loadingTracks: Boolean,
     tracks: MutableList<PlaylistApi.PlaylistTrack>,
     isOnline: Boolean,
-    onBack: () -> Unit,
+    onEdit: (() -> Unit)? = null,
     onRefresh: () -> Unit
 ) {
     val context = LocalContext.current
@@ -1287,9 +1297,6 @@ private fun PlaylistDetailsView(
                     .padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", modifier = Modifier.size(18.dp), tint = Color.White)
-                }
                 Text(
                     text = playlistName,
                     style = MaterialTheme.typography.titleSmall,
@@ -1299,6 +1306,11 @@ private fun PlaylistDetailsView(
                     overflow = TextOverflow.Ellipsis,
                     color = Color.White
                 )
+                if (onEdit != null) {
+                    IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Filled.Edit, contentDescription = "Edit playlist", modifier = Modifier.size(16.dp), tint = Color.White)
+                    }
+                }
                 IconButton(onClick = onRefresh, modifier = Modifier.size(28.dp)) {
                     Icon(Icons.Filled.Refresh, contentDescription = "Refresh", modifier = Modifier.size(18.dp), tint = Color.White)
                 }
@@ -2031,9 +2043,12 @@ private fun mapLikeErrorToEnglish(raw: String?): String {
     }
 }
 
+/** Display-only name of the default playlist (the server keeps storing it as "default"). */
+private const val DEFAULT_PLAYLIST_DISPLAY_NAME = "Lradio Best"
+
 private fun displayPlaylistName(p: PlaylistApi.Playlist): String {
     val n = p.name.trim()
-    return if (p.isDefault || n.equals("default", ignoreCase = true)) "Main" else n
+    return if (p.isDefault || n.equals("default", ignoreCase = true)) DEFAULT_PLAYLIST_DISPLAY_NAME else n
 }
 
 private fun styleToIcon(style: String?): androidx.compose.ui.graphics.vector.ImageVector {

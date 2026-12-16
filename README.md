@@ -1,3 +1,7 @@
+## Version 3.11 (2026-12-16)
+- My Playlists like the site: default playlist opens automatically and is displayed as "Lradio Best" (display only); top bar with playlist dropdown + "+ New" (new playlist opens at once); playlist header with Edit/Refresh; card grid removed.
+- Version bumped to 3.11 (`versionCode 35`, `versionName 1.0.34`).
+
 ## Version 3.10 (2026-12-16)
 - Android Lint cleaned to zero issues (was 45 errors / 64 warnings): Media3 UnstableApi opt-in, SessionError/CommandButton constants, API-23 network access guards, ContextCompat.registerReceiver, manifest MEDIA_PLAY_FROM_SEARCH + `<queries>` + split data tags, Locale-safe formatting, modifier parameter order, unused resources/drawables cleanup, monochrome adaptive icon; lint config without upgrade-only nags.
 - Version bumped to 3.10 (`versionCode 34`, `versionName = "1.0.33"`).
