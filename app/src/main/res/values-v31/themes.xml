@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.LRadio" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Android 12+ system splash screen: dark red background, same as the animated Compose splash -->
+        <item name="android:windowBackground">@drawable/splash_window_background</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
+    </style>
+</resources>

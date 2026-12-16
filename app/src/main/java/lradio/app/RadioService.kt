@@ -313,8 +313,8 @@ class RadioService : MediaLibraryService() {
     // Fallback artwork when we can't find/โหลด cover for a track
     private val fallbackArtworkBitmap: Bitmap by lazy {
         // Station logo as default (must be non-null and visible in notification).
-        BitmapFactory.decodeResource(resources, R.drawable.lugaradio_logo)
-            ?: loadDrawableAsBitmap(R.drawable.lugaradio_logo)
+        BitmapFactory.decodeResource(resources, R.drawable.lugaradio_artwork)
+            ?: loadDrawableAsBitmap(R.drawable.lugaradio_artwork)
             ?: Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
     }
 

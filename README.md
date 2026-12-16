@@ -1,3 +1,8 @@
+## Version 2.99 (2026-12-16)
+- New launcher icon: adaptive icon (dark-red gradient + orange glow + new Luga Radio wordmark) and legacy PNG mipmaps; manifest uses `@mipmap/ic_launcher` / `@mipmap/ic_launcher_round`.
+- Old blue logo splash removed: dark-red launch window/Android 12+ splash background (`splash_window_background.xml`, `@color/splash_background`) before the animated Compose splash; notification fallback art updated (`lugaradio_artwork.png`).
+- Version bumped to 2.99 (`versionCode 23`, `versionName 1.0.22`).
+
 ## Version 2.98 (2026-12-16)
 - Fixed equalizer black blobs: `AmbientBackdrop` is clipped and skips its huge radial blobs on a degenerate (very short) content area — the panel now renders cleanly in both orientations.
 - Player bar "now playing" track field is thinner in portrait (27 dp) and landscape (25 dp), smaller label and chevron.

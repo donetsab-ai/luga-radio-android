@@ -92,5 +92,8 @@
     <!-- ÐÐºÑ‚Ð¸Ð²Ð½Ñ‹Ð¹ Ð¿ÑƒÐ½ÐºÑ‚ Ð¼ÐµÐ½ÑŽ (Ð¾Ñ€Ð°Ð½Ð¶ÐµÐ²Ñ‹Ð¹, Ñ‚Ð° Ð¶Ðµ Ð¿Ñ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ð¾ÑÑ‚ÑŒ Ñ‡Ñ‚Ð¾ Ð¸ Ñƒ Ð¼ÐµÐ½ÑŽ) -->
     <color name="menu_overlay_active">#80F97519</color>
 
+    <!-- Launch window / Android 12+ system splash background (dark red, matches the animated splash) -->
+    <color name="splash_background">#5B1010</color>
+
 </resources>
 

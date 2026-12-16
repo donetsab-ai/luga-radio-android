@@ -1,3 +1,13 @@
+## [2.99] - 2026-12-16
+
+### Changed
+- New app launcher icon: adaptive icon (`mipmap-anydpi-v26/ic_launcher*.xml`) with a dark-red gradient + warm orange glow background and the new Luga Radio wordmark as foreground; legacy PNG icons (`ic_launcher.png` / `ic_launcher_round.png`) generated for mdpi…xxxhdpi. `AndroidManifest` now uses `@mipmap/ic_launcher` / `@mipmap/ic_launcher_round`.
+- Launch screen: the old blue "lugaradio_logo" artwork is gone (deleted) — the window/Android 12+ system splash now uses the dark-red launch background (`drawable/splash_window_background.xml`, `@color/splash_background`) so the animated Compose splash follows without a blue-logo flash or white frame (`values/themes.xml`, new `values-v31/themes.xml`, `values-v35/themes.xml`).
+- Notification artwork fallback now uses the new branding (`drawable-nodpi/lugaradio_artwork.png`) instead of the old blue logo (`RadioService.kt`).
+
+### Other
+- Version bumped to 2.99 (`versionCode 23`, `versionName 1.0.22`).
+
 ## [2.98] - 2026-12-16
 
 ### Fixed

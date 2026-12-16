@@ -17,8 +17,8 @@
     <!-- Downloading to public Music folder on Android 9 and below -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
-    <application android:icon="@drawable/lugaradio_logo"
-        android:roundIcon="@drawable/lugaradio_logo"
+    <application android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="true"
         android:label="Lugaradio"
         android:supportsRtl="true"

@@ -2,5 +2,8 @@
     <style name="Theme.LRadio" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Disable Android 15 (API 35) enforced edge-to-edge so content won't go under system bars -->
         <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
+        <!-- Dark red launch/splash window background (matches the animated Compose splash) -->
+        <item name="android:windowBackground">@drawable/splash_window_background</item>
+        <item name="android:windowSplashScreenBackground">@color/splash_background</item>
     </style>
 </resources>

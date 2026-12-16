@@ -1,5 +1,7 @@
 <resources>
     <style name="Theme.LRadio" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Base theme for API < 35 -->
+        <!-- Dark red launch window background, so no white flash / old artwork before Compose draws -->
+        <item name="android:windowBackground">@drawable/splash_window_background</item>
     </style>
 </resources>
