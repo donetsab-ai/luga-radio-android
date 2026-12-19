@@ -1,11 +1,14 @@
 package lradio.app.ui
 
 import android.annotation.SuppressLint
+import android.net.Uri
+import android.net.http.SslError
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.view.ViewGroup
 import android.webkit.JavascriptInterface
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -20,9 +23,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,8 +50,12 @@ import androidx.compose.ui.window.Dialog
  * Popup support: tapping the Google button opens the account chooser with window.open(), so a
  * WebChromeClient creates a child WebView layered over the main one and removes it again when
  * Google closes the popup.
+ *
+ * SSL errors: the WebViewClient asks the user whether to continue or to cancel (see
+ * [SslErrorPromptController]) instead of accepting every certificate problem silently, which
+ * Google Play reports as an "unsafe implementation of WebView SSL Error Handler".
  */
-@SuppressLint("SetJavaScriptEnabled", "WebViewClientOnReceivedSslError")
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun GoogleSignInDialog(
     clientId: String,
@@ -53,6 +65,7 @@ fun GoogleSignInDialog(
     onDismiss: () -> Unit
 ) {
     val html = remember(clientId, nonce) { buildGoogleSignInHtml(clientId, nonce) }
+    val sslErrors = remember { SslErrorPromptController() }
     val cardShape = RoundedCornerShape(14.dp)
     Dialog(onDismissRequest = onDismiss) {
         Column(
@@ -94,16 +107,15 @@ fun GoogleSignInDialog(
                         wv.webViewClient = object : WebViewClient() {
                             override fun onReceivedSslError(
                                 view: WebView?,
-                                sslHandler: android.webkit.SslErrorHandler?,
-                                error: android.net.http.SslError?
+                                sslHandler: SslErrorHandler?,
+                                error: SslError?
                             ) {
-                                // Some devices have a reduced trust store (lradio.in HTTPS already
-                                // fails there), so accept the chain and keep loading Google's script.
-                                if (sslHandler == null) {
-                                    super.onReceivedSslError(view, null, error)
-                                } else {
-                                    sslHandler.proceed()
-                                }
+                                // Never accept a bad certificate silently: Play flags an
+                                // unconditional sslHandler.proceed() as an unsafe WebView SSL
+                                // error handler. The user decides instead (some devices have a
+                                // reduced trust store and reject lradio.in / Google chains).
+                                val handler = sslHandler ?: return
+                                sslErrors.onSslError(handler, error?.url)
                             }
                         }
                     }
@@ -188,6 +200,79 @@ fun GoogleSignInDialog(
                         .clickable { onDismiss() }
                         .padding(horizontal = 8.dp, vertical = 6.dp)
                 )
+            }
+        }
+    }
+
+    // Certificate problem reported by the WebView: the user decides, the WebView waits.
+    sslErrors.question?.let { question ->
+        AlertDialog(
+            onDismissRequest = { sslErrors.answer(false) },
+            title = { Text("Security certificate problem") },
+            text = {
+                Text(
+                    if (question.host != null) {
+                        "The certificate for ${question.host} could not be verified on this device. " +
+                            "Continue anyway?"
+                    } else {
+                        "The site's certificate could not be verified on this device. Continue anyway?"
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { sslErrors.answer(true) }) { Text("Continue") }
+            },
+            dismissButton = {
+                TextButton(onClick = { sslErrors.answer(false) }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+/** Certificate problem waiting for the user's decision; [host] is the site it came from. */
+private data class SslErrorQuestion(val host: String?)
+
+/**
+ * Play-compliant WebView SSL error handling.
+ *
+ * Google Play reports an "unsafe implementation of WebView SSL Error Handler" when
+ * [WebViewClient.onReceivedSslError] accepts every certificate problem silently - that is what an
+ * unconditional `sslHandler.proceed()` does. This controller asks the user instead: "Continue"
+ * proceeds with the load, "Cancel" (or dismissing the question) cancels it. Errors that arrive
+ * while the question is already on screen are answered with the same decision, so the WebView
+ * never hangs on an unanswered handler, and a host the user already accepted is not asked about
+ * again.
+ */
+private class SslErrorPromptController {
+    private val pending = mutableListOf<Pair<String?, SslErrorHandler>>()
+    private val acceptedHosts = mutableSetOf<String>()
+
+    /** The question currently on screen, or null. Read from composition. */
+    var question by mutableStateOf<SslErrorQuestion?>(null)
+        private set
+
+    /** Called from the WebViewClient (main thread) for every certificate error. */
+    fun onSslError(handler: SslErrorHandler, url: String?) {
+        val host = Uri.parse(url.orEmpty()).host
+        if (host != null && host in acceptedHosts) {
+            handler.proceed()
+            return
+        }
+        pending += host to handler
+        if (question == null) question = SslErrorQuestion(host)
+    }
+
+    /** Applies the user's answer to the question on screen (true = continue = proceed). */
+    fun answer(continueAnyway: Boolean) {
+        val waiting = pending.toList()
+        pending.clear()
+        question = null
+        for ((host, handler) in waiting) {
+            if (continueAnyway) {
+                if (host != null) acceptedHosts += host
+                handler.proceed()
+            } else {
+                handler.cancel()
             }
         }
     }

@@ -1,13 +1,10 @@
 package lradio.app.screens
 
-import android.annotation.SuppressLint
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,9 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -59,7 +53,6 @@ import java.io.File
 import java.security.MessageDigest
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.Build
 import android.content.SharedPreferences
 import java.net.HttpURLConnection
 import java.net.URL
@@ -74,6 +67,8 @@ import lradio.app.network.sendTrackDislike
 import lradio.app.ui.SharePreviewDialog
 import lradio.app.util.ShareRequest
 import lradio.app.util.ShareUtils
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.LazyFooterGap
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.media3.common.MediaItem
@@ -163,19 +158,13 @@ fun Top40Screen(
                 )
             }
         
+            item { LazyFooterGap(listState) }
             item {
                 Spacer(modifier = Modifier.height(12.dp))
-                // Footer вынесен в общий Scaffold.bottomBar
+                // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+                AppFooterBar()
             }
 }
-
-        // Scrollbar on the right
-        LazyColumnScrollbar(
-            state = listState,
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 2.dp)
-        )
     }
 
     // Share preview (landscape / story) — same dialog as on the main screen, with the chart rank.
@@ -642,54 +631,6 @@ private fun Top40PlayedTrackRow(
     }
 }
 
-@SuppressLint("FrequentlyChangedStateReadInComposition")
-@Composable
-private fun LazyColumnScrollbar(
-    state: LazyListState,
-    modifier: Modifier = Modifier
-) {
-    val layoutInfo = state.layoutInfo
-    val visibleItems = layoutInfo.visibleItemsInfo
-    if (layoutInfo.totalItemsCount == 0 || visibleItems.isEmpty()) return
-
-    val viewportHeightPx = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat()
-    if (viewportHeightPx <= 0f) return
-
-    val avgItemSizePx = (visibleItems.sumOf { it.size }.toFloat() / visibleItems.size.coerceAtLeast(1))
-    val totalContentHeightPx = avgItemSizePx * layoutInfo.totalItemsCount
-    if (totalContentHeightPx <= viewportHeightPx + 1f) return
-
-    val scrollY = state.firstVisibleItemIndex * avgItemSizePx + state.firstVisibleItemScrollOffset
-    val thumbHeight = (viewportHeightPx * viewportHeightPx / totalContentHeightPx)
-        .coerceIn(24f, viewportHeightPx)
-
-    val maxThumbTop = (viewportHeightPx - thumbHeight).coerceAtLeast(0f)
-    val thumbTop = ((scrollY / (totalContentHeightPx - viewportHeightPx)) * maxThumbTop)
-        .coerceIn(0f, maxThumbTop)
-
-    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-    val thumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-
-    Canvas(
-        modifier = modifier
-            .fillMaxHeight()
-            .width(4.dp)
-    ) {
-        drawRoundRect(
-            color = trackColor,
-            topLeft = Offset(0f, 0f),
-            size = Size(size.width, size.height),
-            cornerRadius = CornerRadius(x = size.width, y = size.width)
-        )
-        drawRoundRect(
-            color = thumbColor,
-            topLeft = Offset(0f, thumbTop),
-            size = Size(size.width, thumbHeight),
-            cornerRadius = CornerRadius(x = size.width, y = size.width)
-        )
-    }
-}
-
 // --- Track actions (copied from MainScreen to keep TOP40 standalone) ---
 
 private const val TOP40_PREFS = "main_screen_cache"
@@ -1068,15 +1009,10 @@ private fun stripMp3Ext(raw: String?): String {
 
 private fun isOnline(context: Context): Boolean {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        val network = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
-        // Some devices/networks don't report VALIDATED even though Internet works.
-        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-    } else {
-        @Suppress("DEPRECATION")
-        cm.activeNetworkInfo?.isConnectedOrConnecting == true
-    }
+    val network = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(network) ?: return false
+    // Some devices/networks don't report VALIDATED even though Internet works.
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
 }
 
 // ---- Artwork disk cache (download to filesDir; works offline) ----

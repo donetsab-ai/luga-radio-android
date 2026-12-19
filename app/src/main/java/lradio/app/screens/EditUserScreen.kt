@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -54,6 +56,9 @@ import lradio.app.auth.AuthStore
 import lradio.app.auth.AvatarUploadRepository
 import lradio.app.auth.EditUserDataRepository
 import lradio.app.auth.UserSession
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 import java.io.File
 import java.io.FileOutputStream
 import java.util.Locale
@@ -157,8 +162,9 @@ fun EditUserScreen(
 
     Column(
         modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
+            .fillMaxSize()
+            .verticalScroll(rememberRememberedScrollState(rememberScrollMemory("page.edituser")))
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {        Spacer(Modifier.height(12.dp))
 
@@ -449,8 +455,13 @@ if (showDeleteConfirm) {
                 }
             )
         }
-        }
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page.
+        AppFooterBar()
     }
+}
 
 /** Validation: only letters and digits (no special symbols). */
 private fun isAlphaNumLetters(s: String): Boolean {
@@ -547,7 +558,8 @@ private fun buildCountryList(): List<CountryOption> {
         .asSequence()
         .mapNotNull { code ->
             try {
-                val name = Locale("", code).getDisplayCountry(Locale.ENGLISH).trim()
+                // `Locale(String, String)` is deprecated in API 37 (Android 17); the builder is API 21+.
+                val name = Locale.Builder().setRegion(code).build().getDisplayCountry(Locale.ENGLISH).trim()
                 if (name.isBlank()) null else CountryOption(code = code.uppercase(Locale.ROOT), name = name)
             } catch (_: Exception) {
                 null

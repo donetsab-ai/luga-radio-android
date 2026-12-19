@@ -46,6 +46,9 @@ import lradio.app.network.AdminApi
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 
 private const val STATS_DAYS = 14
 
@@ -83,11 +86,21 @@ private fun formatOnlineDuration(seconds: Int): String {
     return String.format(Locale.US, "%d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
 }
 
+// DateTimeFormatter is immutable/thread-safe, so a single instance can be shared by every row.
+private val CLOCK_HM_FORMATTER: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("HH:mm", Locale.US)
+private val CLOCK_HMS_FORMATTER: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US)
+
 private fun formatClockHM(epochSec: Long): String =
-    java.text.SimpleDateFormat("HH:mm", Locale.US).format(java.util.Date(epochSec * 1000L))
+    java.time.Instant.ofEpochSecond(epochSec)
+        .atZone(java.time.ZoneId.systemDefault())
+        .format(CLOCK_HM_FORMATTER)
 
 private fun formatClockHMS(epochSec: Long): String =
-    java.text.SimpleDateFormat("HH:mm:ss", Locale.US).format(java.util.Date(epochSec * 1000L))
+    java.time.Instant.ofEpochSecond(epochSec)
+        .atZone(java.time.ZoneId.systemDefault())
+        .format(CLOCK_HMS_FORMATTER)
 
 /**
  * Admin "Listeners" section, same layout as the website (renderAdminStats over admin_stats.php):
@@ -150,7 +163,7 @@ internal fun AdminListenersSection(
         }
     }
     val d = data
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.listeners")))) {
         AdminPanel("Listeners") {
             if (loading) AdminLoaderText("Verifying administrator access\u2026")
             if (error.isNotBlank()) {
@@ -306,6 +319,11 @@ internal fun AdminListenersSection(
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 

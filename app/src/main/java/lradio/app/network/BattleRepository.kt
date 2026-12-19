@@ -88,15 +88,25 @@ object BattleRepository {
     /** Cover + audio URL parsed from the site's track page (`index.php?page=track&t=<name>`). */
     data class TrackMedia(val coverUrl: String?, val audioUrl: String?)
 
-    private val mediaCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    // Bounded LRU: entries are small, but the map used to grow for every track ever opened.
+    private val mediaCache = java.util.Collections.synchronizedMap(
+        object : java.util.LinkedHashMap<String, String>(128, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+                size > 512
+        }
+    )
     private const val MEDIA_NONE = "-"
+
+    private val MP3_EXT_REGEX = Regex("(?i)\\.mp3$")
+    private val DATA_COVER_REGEX = Regex("data-cover=\"([^\"]+)\"")
+    private val DATA_AUDIO_REGEX = Regex("data-url=\"([^\"]*mp3_lradio[^\"]*)\"")
 
     /**
      * Resolves the real cover and audio URL of a track the same way the site does on its track
      * page (`data-cover` / `data-url` attributes). Cached in memory per track (incl. misses).
      */
     suspend fun trackMedia(displayName: String): TrackMedia {
-        val clean = displayName.trim().replace(Regex("(?i)\\.mp3$"), "").trim()
+        val clean = displayName.trim().replace(MP3_EXT_REGEX, "").trim()
         if (clean.isBlank()) return TrackMedia(null, null)
         val key = clean.lowercase()
         val cached = mediaCache[key]
@@ -115,12 +125,12 @@ object BattleRepository {
             mediaCache[key] = MEDIA_NONE
             return TrackMedia(null, null)
         }
-        val cover = Regex("data-cover=\"([^\"]+)\"")
+        val cover = DATA_COVER_REGEX
             .find(html)?.groupValues?.getOrNull(1)
             ?.replace("&amp;", "&")
             ?.let { absoluteCover(SiteApi.httpLradio(it)) }
             ?.takeIf { it.isNotBlank() }
-        val audio = Regex("data-url=\"([^\"]*mp3_lradio[^\"]*)\"")
+        val audio = DATA_AUDIO_REGEX
             .find(html)?.groupValues?.getOrNull(1)
             ?.replace("&amp;", "&")
             ?.let { raw ->

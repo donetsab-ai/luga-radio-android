@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import lradio.app.network.AdminApi
 import org.json.JSONObject
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 
 private val BATTLE_ERRORS = mapOf(
     "invalid_battle" to "Enter two different tracks, a title and valid dates.",
@@ -182,7 +185,7 @@ internal fun AdminBattlesSection(token: String) {
     val catalog = data?.optJSONArray("catalog").objects()
     val nominations = data?.optJSONArray("nominations").objects()
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.battles")))) {
         AdminPanel("Track Battles") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
@@ -499,6 +502,11 @@ internal fun AdminBattlesSection(token: String) {
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 

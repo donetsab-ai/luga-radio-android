@@ -73,7 +73,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import lradio.app.ui.LRadioTheme
-import lradio.app.ui.AppFooterBar
 import lradio.app.ui.AmbientBackdrop
 import lradio.app.ui.AmbientOverlay
 import lradio.app.ui.LocalWeatherInfo
@@ -98,8 +97,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.mapSaver
@@ -183,6 +180,11 @@ data class UserPlaylistEntry(val id: String, val name: String)
 
 data class NowPlayingResult(val title: String, val etag: String?, val lastModified: Long?)
 // 🔧 Настройки фильтра названий треков (можно вынести в DataStore позже)
+// Precompiled regexes for the now-playing title cleanup (called on every metadata poll/update).
+private val CONTROL_CHARS_REGEX = Regex("[\\u0000-\\u001F]")
+private val WHITESPACE_REGEX = Regex("\\s+")
+private val MP3_EXT_ICASE_REGEX = Regex("\\.mp3$", RegexOption.IGNORE_CASE)
+
 private val BLOCKED_TRACK_KEYWORDS: Set<String> = setOf(
     "perebivka",
     "short",
@@ -289,9 +291,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // targetSdk 35 (Android 15) enables edge-to-edge by default for activities.
-        // This project currently does not apply WindowInsets padding in Compose, so we
-        // opt-out to keep content inside the safe/usable area.
+        // Android 15 (targetSdk 35) enables edge-to-edge by default and Android 16 (targetSdk 36)
+        // ignores the theme opt-out (windowOptOutEdgeToEdgeEnforcement), so the Compose UI applies
+        // its own WindowInsets padding (header = status bar + side navigation bar, footer = navigation bar).
+        // This call only keeps the old "content inside system bars" behaviour on Android 15 and lower.
         WindowCompat.setDecorFitsSystemWindows(window, true)
 
         // System bar colors from res/values/colours.xml (editable palette)
@@ -710,12 +713,12 @@ var mainRefreshToken by remember { mutableStateOf(0) }
         // Sources may differ in dashes, NBSP, repeated spaces, or include control chars.
         return raw
             .replace("\u0000", "")
-            .replace(Regex("[\\u0000-\\u001F]"), "")
+            .replace(CONTROL_CHARS_REGEX, "")
             .replace('\u00A0', ' ')
             .trim()
             .replace("—", "-")
             .replace("–", "-")
-            .replace(Regex("\\s+"), " ")
+            .replace(WHITESPACE_REGEX, " ")
     }
 
     fun isLiveStreamUri(uri: String): Boolean {
@@ -728,7 +731,7 @@ var mainRefreshToken by remember { mutableStateOf(0) }
         val md = item.mediaMetadata
         val artist = md.artist?.toString().orEmpty().trim()
         val titleRaw = md.title?.toString().orEmpty().trim()
-        val title = titleRaw.replace(Regex("\\.mp3$", RegexOption.IGNORE_CASE), "")
+        val title = titleRaw.replace(MP3_EXT_ICASE_REGEX, "")
         return when {
             artist.isNotBlank() && title.isNotBlank() -> "$artist - $title"
             title.isNotBlank() -> title
@@ -1065,7 +1068,7 @@ eqEnabled = eqEnabled,
                 },
                 eqLevelsMb = eqLevelsMb,
                 onEqReset = {
-                    val reset = IntArray(eqLevelsMb.size) { 0 }
+                    val reset = IntArray(eqLevelsMb.size)
                     eqLevelsMb = reset
                     saveEqLevelsMb(context, reset)
                     sendEqToService(controller, reset)
@@ -1312,7 +1315,7 @@ private const val EXTRA_EQ_ENABLED = "enabled"
 private fun loadEqLevelsMb(context: Context): IntArray {
     val p = context.getSharedPreferences(EQ_PREFS, Context.MODE_PRIVATE)
     val raw = p.getString(EQ_LEVELS, null)
-    val arr = IntArray(10) { 0 }
+    val arr = IntArray(10)
     if (!raw.isNullOrBlank()) {
         val parts = raw.split(",")
         for (i in 0 until minOf(10, parts.size)) {
@@ -1830,7 +1833,7 @@ fun EqSpectrumView(
 
     // Keep smoothed spectrum samples [0..1]
     val samplesCount = 64
-    var spectrum by remember { mutableStateOf(FloatArray(samplesCount) { 0f }) }
+    var spectrum by remember { mutableStateOf(FloatArray(samplesCount)) }
     // Precompute EQ gain curve (in dB) to apply to spectrum so it reflects post-EQ output
     val bandLogHz = remember(bandFrequenciesHz) {
         bandFrequenciesHz.map { kotlin.math.ln(it.toFloat().coerceAtLeast(1f)) }.toFloatArray()
@@ -2097,319 +2100,171 @@ fun AppScaffold(
     onNavigate: (Screen) -> Unit,
     content: @Composable () -> Unit
 ) {
-    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
     var menuExpanded by remember { mutableStateOf(false) }
     var menuX by remember { mutableStateOf(0.dp) }
     var menuY by remember { mutableStateOf(0.dp) }
     val density = LocalDensity.current
 
-
-    // Close drawer on system back (stay on current screen)
-    BackHandler(enabled = drawerState.isOpen) {
-        scope.launch { drawerState.close() }
-    }
-
-
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = false,
-        scrimColor = Color.Transparent,
-        drawerContent = {
-            Surface(
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        // Page content is edge-to-edge at the bottom: the footer strip of every screen fills
+        // the navigation-bar area itself, so the Scaffold must not reserve the bottom inset
+        // (otherwise a gap appears under the footer when the page is scrolled to the end).
+        contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal),
+        topBar = {
+            // Custom top bar: keep a normal app-bar height (so it doesn't "spread"),
+            // but allow the 2x logo to overflow visually without being clipped.
+            // Edge-to-edge (Android 16+): the gradient + weather scene extend behind the
+            // transparent status bar, while the 56 dp of content start below it.
+            Box(
                 modifier = Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(0.55f),
-                color = colorResource(R.color.drawer_background),
-                contentColor = colorResource(R.color.drawer_item_unselected_text)
+                    .fillMaxWidth()
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                colorResource(R.color.topbar_gradient_start),
+                                colorResource(R.color.topbar_gradient_end)
+                            )
+                        )
+                    )
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                ) {
-                Spacer(Modifier.height(12.dp))
-val mainItems = listOf(
-                    Screen.Main, Screen.MixShows, Screen.Podcast, Screen.Top40,
-                    Screen.Battle, Screen.TrackSearch, Screen.Chat, Screen.GuestDj,
-                    Screen.Orders, Screen.About
-                )
-                mainItems.forEach { s ->
-                    val isSelected = current == s
-                    NavigationDrawerItem(
-                        label = {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(
-                                    text = s.title,
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Start
-                                )
-                            }
-                        },
-                        selected = isSelected,
-                        onClick = {
-                            onNavigate(s)
-                            scope.launch { drawerState.close() }
-                        },
-                        shape = RoundedCornerShape(0.dp),
-                        colors = NavigationDrawerItemDefaults.colors(
-                        selectedContainerColor = colorResource(R.color.drawer_item_selected_bg).copy(alpha = 1f),
-                        unselectedContainerColor = colorResource(R.color.drawer_item_unselected_bg).copy(alpha = 1f),
-                        selectedTextColor = colorResource(R.color.drawer_item_selected_text),
-                        unselectedTextColor = colorResource(R.color.drawer_item_unselected_text),
-                        selectedIconColor = colorResource(R.color.drawer_item_selected_icon),
-                        unselectedIconColor = colorResource(R.color.drawer_item_unselected_icon),
-                    ),
-                    modifier = Modifier
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                        .height(36.dp)
+                val headerWeather = LocalWeatherInfo.current
+                if (headerWeather != null) {
+                    WeatherHeaderBackground(
+                        weather = headerWeather,
+                        modifier = Modifier.matchParentSize()
                     )
                 }
 
-                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colorResource(R.color.drawer_divider))
-
-                NavigationDrawerItem(
-                    label = {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            if (userSession != null) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    val v = lradio.app.auth.AuthStore.getAvatarUpdatedAt(LocalContext.current)
-                                    val url = "http://lradio.in/img/users/" + userSession.username.replace(" ", "%20") + ".jpg?v=" + v
-                                    AsyncImage(
-                                        model = url,
-                                        contentDescription = userSession.username,
-                                        modifier = Modifier.size(26.dp)
-                                    )
-                                    Spacer(Modifier.padding(6.dp))
-                                    Text(
-                                        text = userSession.username,
-                                        modifier = Modifier.fillMaxWidth(),
-                                        textAlign = TextAlign.Start
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = "Sign In",
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Start
-                                )
-                            }
-                        }
-                    },
-                    selected = current == Screen.Registration,
-                    onClick = {
-                        onNavigate(Screen.Registration)
-                        scope.launch { drawerState.close() }
-                    },
-                    shape = RoundedCornerShape(0.dp),
-                        colors = NavigationDrawerItemDefaults.colors(
-                        selectedContainerColor = colorResource(R.color.drawer_item_selected_bg).copy(alpha = 1f),
-                        unselectedContainerColor = colorResource(R.color.drawer_item_unselected_bg).copy(alpha = 1f),
-                        selectedTextColor = colorResource(R.color.drawer_item_selected_text),
-                        unselectedTextColor = colorResource(R.color.drawer_item_unselected_text),
-                        selectedIconColor = colorResource(R.color.drawer_item_selected_icon),
-                        unselectedIconColor = colorResource(R.color.drawer_item_unselected_icon),
-                    ),
-                    modifier = Modifier
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                        .height(36.dp)
-                )
-
-                if (userSession != null) {
-                    NavigationDrawerItem(
-                        label = {
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(
-                                    text = "My Playlists",
-                                    fontSize = 11.sp,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    textAlign = TextAlign.Start
-                                )
-                            }
-                        },
-                        selected = current == Screen.MyPlaylist,
-                        onClick = {
-                            onNavigate(Screen.MyPlaylist)
-                            scope.launch { drawerState.close() }
-                        },
-                        shape = RoundedCornerShape(0.dp),
-                        colors = NavigationDrawerItemDefaults.colors(
-                            selectedContainerColor = colorResource(R.color.drawer_item_selected_bg).copy(alpha = 1f),
-                            unselectedContainerColor = colorResource(R.color.drawer_item_unselected_bg).copy(alpha = 1f),
-                            selectedTextColor = colorResource(R.color.drawer_item_selected_text),
-                            unselectedTextColor = colorResource(R.color.drawer_item_unselected_text),
-                            selectedIconColor = colorResource(R.color.drawer_item_selected_icon),
-                            unselectedIconColor = colorResource(R.color.drawer_item_unselected_icon),
-                        ),
-                        modifier = Modifier
-                            .padding(horizontal = 14.dp, vertical = 7.dp)
-                            .height(36.dp)
-                    )
-                }
-                }
-            }
-        }
-    ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = {
-                AppFooterBar()
-            },
-            topBar = {
-                // Custom top bar: keep a normal app-bar height (so it doesn't "spread"),
-                // but allow the 2x logo to overflow visually without being clipped.
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        // Top: status bar. Horizontal: the landscape navigation bar / display
+                        // cutout, so the avatar and the menu button never end up under the
+                        // system buttons (portrait horizontal insets are 0 - no change there).
+                        .windowInsetsPadding(
+                            WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                        )
                         .height(56.dp)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    colorResource(R.color.topbar_gradient_start),
-                                    colorResource(R.color.topbar_gradient_end)
-                                )
-                            )
-                        )
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val headerWeather = LocalWeatherInfo.current
-                    if (headerWeather != null) {
-                        WeatherHeaderBackground(
-                            weather = headerWeather,
-                            modifier = Modifier.matchParentSize()
-                        )
-                    }
-
-                    Row(
+                    Image(
+                        painter = painterResource(id = R.drawable.lugaradio_header_low),
+                        contentDescription = "Luga Radio",
+                        contentScale = ContentScale.Fit,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.lugaradio_header_low),
-                            contentDescription = "Luga Radio",
-                            contentScale = ContentScale.Fit,
+                            .height(34.dp)
+                            .clickable { onNavigate(Screen.Main) }
+                    )
+
+                    if (headerWeather != null) {
+                        HeaderWeatherChip(
+                            weather = headerWeather,
                             modifier = Modifier
-                                .height(34.dp)
-                                .clickable { onNavigate(Screen.Main) }
-                        )
-
-                        if (headerWeather != null) {
-                            HeaderWeatherChip(
-                                weather = headerWeather,
-                                modifier = Modifier
-                                    .padding(start = 8.dp)
-                                    .widthIn(
-                                        max = if (LocalConfiguration.current.screenWidthDp >= 600) 230.dp else 120.dp
-                                    )
-                            )
-                        }
-
-                        Spacer(Modifier.weight(1f))
-
-                        if (userSession != null) {
-                            val u = userSession
-                            val v = lradio.app.auth.AuthStore.getAvatarUpdatedAt(LocalContext.current)
-                            val avatarUrl = "http://lradio.in/img/users/" + u.username.replace(" ", "%20") + ".jpg?v=" + v
-                            AsyncImage(
-                                model = avatarUrl,
-                                contentDescription = u.username,
-                                modifier = Modifier.size(26.dp)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                        }
-
-                        Box(
-                            modifier = Modifier.onGloballyPositioned { coords ->
-                                val pos = coords.positionInRoot()
-                                val xDp = with(density) { pos.x.toDp() }
-                                val iconWDp = with(density) { coords.size.width.toDp() }
-                                val desired = xDp + iconWDp - 170.dp
-                                menuX = if (desired < 0.dp) 0.dp else desired
-                                menuY = with(density) { (pos.y + coords.size.height).toDp() } + 6.dp
-                            }
-                        ) {
-                            IconButton(onClick = { menuExpanded = true }) {
-                                Icon(
-                                    Icons.Filled.Menu,
-                                    contentDescription = "Menu",
-                                    tint = colorResource(R.color.topbar_icon)
+                                .padding(start = 8.dp)
+                                .widthIn(
+                                    max = if (LocalConfiguration.current.screenWidthDp >= 600) 230.dp else 120.dp
                                 )
-                            }
+                        )
+                    }
+
+                    Spacer(Modifier.weight(1f))
+
+                    if (userSession != null) {
+                        val u = userSession
+                        val v = lradio.app.auth.AuthStore.getAvatarUpdatedAt(LocalContext.current)
+                        val avatarUrl = "http://lradio.in/img/users/" + u.username.replace(" ", "%20") + ".jpg?v=" + v
+                        AsyncImage(
+                            model = avatarUrl,
+                            contentDescription = u.username,
+                            modifier = Modifier.size(26.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                    }
+
+                    Box(
+                        modifier = Modifier.onGloballyPositioned { coords ->
+                            val pos = coords.positionInRoot()
+                            val xDp = with(density) { pos.x.toDp() }
+                            val iconWDp = with(density) { coords.size.width.toDp() }
+                            val desired = xDp + iconWDp - 170.dp
+                            menuX = if (desired < 0.dp) 0.dp else desired
+                            menuY = with(density) { (pos.y + coords.size.height).toDp() } + 6.dp
+                        }
+                    ) {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Icon(
+                                Icons.Filled.Menu,
+                                contentDescription = "Menu",
+                                tint = colorResource(R.color.topbar_icon)
+                            )
                         }
                     }
                 }
-            },
-        ) { paddings ->
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(
-                        colorResource(
-                            when (current) {
-                                Screen.Main -> R.color.screen_main_background
-                                Screen.MixShows -> R.color.screen_schedule_background
-                                Screen.MixShowDetails -> R.color.screen_schedule_background
-                                Screen.EpisodePlayer -> R.color.screen_schedule_background
-                                Screen.Podcast -> R.color.screen_podcast_background
-                                Screen.Top40 -> R.color.screen_top40_background
-                                Screen.MyPlaylist -> R.color.screen_registration_background
-                                Screen.Chat -> R.color.screen_chat_background
-                                Screen.About -> R.color.screen_about_background
-                                Screen.Registration -> R.color.screen_registration_background
-                                Screen.RegisterUser -> R.color.screen_registration_background
-                                Screen.EditUser -> R.color.screen_registration_background
-                                Screen.Stats -> R.color.screen_registration_background
-                                Screen.Listeners -> R.color.screen_registration_background
-                                Screen.Admin -> R.color.screen_registration_background
-                                Screen.PrivacyPolicy -> R.color.screen_registration_background
-                                Screen.Battle -> R.color.screen_top40_background
-                                Screen.TrackSearch -> R.color.screen_top40_background
-                                Screen.TrackPage -> R.color.screen_top40_background
-                                Screen.GuestDj -> R.color.screen_about_background
-                                Screen.Orders -> R.color.screen_orders_background
-                            }
-                        )
-                    )
-                    .padding(paddings)
-            ) {
-                // Night/twilight scrim (site --night / --twilight): darkens only the screen
-                // background; text, images and cards above it stay bright.
-                AmbientOverlay(Modifier.matchParentSize())
-                content()
             }
-        
-                val avatarUrlForMenu = userSession?.let { u ->
-                    val v = lradio.app.auth.AuthStore.getAvatarUpdatedAt(LocalContext.current)
-                    "http://lradio.in/img/users/" + u.username.replace(" ", "%20") + ".jpg?v=" + v
-                }
-
-                LRadioOverlayMenu(
-                    expanded = menuExpanded,
-                    x = menuX,
-                    y = menuY,
-                    current = current,
-                    username = userSession?.username,
-                    isAdmin = userSession?.accountType == 1,
-                    avatarUrl = avatarUrlForMenu,
-                    onNavigate = {
-                        menuExpanded = false
-                        onNavigate(it)
-                    },
-                    onDismiss = { menuExpanded = false }
+        },
+    ) { paddings ->
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    colorResource(
+                        when (current) {
+                            Screen.Main -> R.color.screen_main_background
+                            Screen.MixShows -> R.color.screen_schedule_background
+                            Screen.MixShowDetails -> R.color.screen_schedule_background
+                            Screen.EpisodePlayer -> R.color.screen_schedule_background
+                            Screen.Podcast -> R.color.screen_podcast_background
+                            Screen.Top40 -> R.color.screen_top40_background
+                            Screen.MyPlaylist -> R.color.screen_registration_background
+                            Screen.Chat -> R.color.screen_chat_background
+                            Screen.About -> R.color.screen_about_background
+                            Screen.Registration -> R.color.screen_registration_background
+                            Screen.RegisterUser -> R.color.screen_registration_background
+                            Screen.EditUser -> R.color.screen_registration_background
+                            Screen.Stats -> R.color.screen_registration_background
+                            Screen.Listeners -> R.color.screen_registration_background
+                            Screen.Admin -> R.color.screen_registration_background
+                            Screen.PrivacyPolicy -> R.color.screen_registration_background
+                            Screen.Battle -> R.color.screen_top40_background
+                            Screen.TrackSearch -> R.color.screen_top40_background
+                            Screen.TrackPage -> R.color.screen_top40_background
+                            Screen.GuestDj -> R.color.screen_about_background
+                            Screen.Orders -> R.color.screen_orders_background
+                        }
+                    )
                 )
+                .padding(paddings)
+        ) {
+            // Night/twilight scrim (site --night / --twilight): darkens only the screen
+            // background; text, images and cards above it stay bright.
+            AmbientOverlay(Modifier.matchParentSize())
+            content()
+        }
 
-	        }
-	    }
-	}
-	}
+        val avatarUrlForMenu = userSession?.let { u ->
+            val v = lradio.app.auth.AuthStore.getAvatarUpdatedAt(LocalContext.current)
+            "http://lradio.in/img/users/" + u.username.replace(" ", "%20") + ".jpg?v=" + v
+        }
+
+        LRadioOverlayMenu(
+            expanded = menuExpanded,
+            x = menuX,
+            y = menuY,
+            current = current,
+            username = userSession?.username,
+            isAdmin = userSession?.accountType == 1,
+            avatarUrl = avatarUrlForMenu,
+            onNavigate = {
+                menuExpanded = false
+                onNavigate(it)
+            },
+            onDismiss = { menuExpanded = false }
+        )
+
+    }
 }
 
 

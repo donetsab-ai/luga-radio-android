@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import java.time.LocalTime
@@ -144,6 +145,10 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
     val blobAlpha = (1f - night * 0.5f).coerceIn(0f, 1f)
     val particleAlpha = (1f - night * 0.2f).coerceIn(0f, 1f)
 
+    // Radial gradients are cheap to keep and expensive to build: without the cache every animation
+    // frame created 5 new shaders (blobs only move, their colour/radius/alpha stay the same).
+    val blobBrushes = remember { HashMap<Long, Brush>() }
+
     Canvas(modifier = modifier.fillMaxSize().clipToBounds()) {
         val w = size.width
         val h = size.height
@@ -159,22 +164,27 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
             val twoPi = (2.0 * PI).toFloat()
             val p = if (animationsEnabled) phase else 0f
             blob(
+                blobBrushes,
                 Offset(w * 0.10f + sin(p * twoPi) * w * 0.045f, h * 0.06f + cos(p * twoPi * 0.8f) * h * 0.03f),
                 unit * 0.34f, Color(0xFFF97519), 0.30f * blobAlpha
             )
             blob(
+                blobBrushes,
                 Offset(w * 0.92f + sin((p + 0.35f) * twoPi) * w * 0.035f, h * 0.42f + cos((p + 0.2f) * twoPi) * h * 0.04f),
                 unit * 0.36f, Color(0xFFFF5527), 0.24f * blobAlpha
             )
             blob(
+                blobBrushes,
                 Offset(w * 0.40f + sin((p + 0.6f) * twoPi) * w * 0.04f, h * 0.96f + cos((p + 0.5f) * twoPi) * h * 0.03f),
                 unit * 0.34f, Color(0xFFBC0000), 0.26f * blobAlpha
             )
             blob(
+                blobBrushes,
                 Offset(w * 0.56f + cos((p + 0.8f) * twoPi) * w * 0.04f, h * 0.52f + sin((p + 0.7f) * twoPi) * h * 0.04f),
                 unit * 0.27f, Color(0xFFFFA945), 0.18f * blobAlpha
             )
             blob(
+                blobBrushes,
                 Offset(w * 0.80f + sin((p + 1.1f) * twoPi) * w * 0.03f, h * 0.10f + cos((p + 1.0f) * twoPi) * h * 0.03f),
                 unit * 0.25f, Color(0xFFFF5034), 0.20f * blobAlpha
             )
@@ -200,18 +210,28 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
  * NOTE: the outer stop uses the SAME rgb with alpha 0 (not Color.Transparent = transparent black),
  * otherwise some GPUs interpolate the gradient through black and show dark rings/circles.
  */
-private fun DrawScope.blob(center: Offset, radius: Float, color: Color, alpha: Float) {
+private fun DrawScope.blob(
+    cache: MutableMap<Long, Brush>,
+    center: Offset,
+    radius: Float,
+    color: Color,
+    alpha: Float
+) {
     val a = alpha.coerceIn(0f, 1f)
     if (a <= 0.004f || radius <= 1f || radius.isNaN() || center.x.isNaN() || center.y.isNaN()) return
-    drawCircle(
-        brush = Brush.radialGradient(
+    // The gradient is anchored at (0, 0) and cached per colour/alpha/radius; the animated position
+    // is applied by translating the drawing origin, so no new Shader is built per frame.
+    val key = (color.value.toLong() shl 24) xor radius.toLong() xor (a * 100_000f).toLong()
+    val brush = cache.getOrPut(key) {
+        Brush.radialGradient(
             colors = listOf(color.copy(alpha = a), color.copy(alpha = a * 0.42f), color.copy(alpha = 0f)),
-            center = center,
+            center = Offset.Zero,
             radius = radius
-        ),
-        radius = radius,
-        center = center
-    )
+        )
+    }
+    translate(left = center.x, top = center.y) {
+        drawCircle(brush = brush, radius = radius, center = Offset.Zero)
+    }
 }
 
 /**

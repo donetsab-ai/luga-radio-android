@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,8 @@ import lradio.app.R
 import lradio.app.network.CatalogTrack
 import lradio.app.network.CoverRepository
 import lradio.app.network.TrackCatalogRepository
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.LazyFooterGap
 
 /** Track search over data/base.txt (site 7.9). */
 @Composable
@@ -42,6 +45,7 @@ fun TrackSearchScreen(
     onOpenTrack: (String) -> Unit,
     onBack: () -> Unit = {}
 ) {
+    val listState = rememberLazyListState()
     val context = LocalContext.current
     var query by remember { mutableStateOf("") }
     var tracks by remember { mutableStateOf<List<CatalogTrack>>(emptyList()) }
@@ -70,7 +74,8 @@ fun TrackSearchScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            // No bottom padding: the copyright footer is the last element of the page.
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -123,7 +128,7 @@ fun TrackSearchScreen(
             )
         }
 
-        LazyColumn(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
             items(tracks) { t ->
                 val cover = remember(t.key, manifestTick) { CoverRepository.coverForTrackName(t.rawTitle) }
                 Row(
@@ -189,6 +194,10 @@ fun TrackSearchScreen(
                     }
                 }
             }
+
+            // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+            item { LazyFooterGap(listState) }
+            item { AppFooterBar() }
         }
     }
 }

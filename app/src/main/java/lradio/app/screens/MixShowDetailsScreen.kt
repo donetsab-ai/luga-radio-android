@@ -2,13 +2,11 @@ package lradio.app.screens
 
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -68,6 +67,8 @@ import androidx.media3.common.Player
 import android.net.Uri
 import androidx.compose.ui.text.style.TextAlign
 import lradio.app.playlists.PlaylistIds
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.LazyFooterGap
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
@@ -85,6 +86,7 @@ fun MixShowDetailsScreen(
     controller: MediaController?,
     onBack: () -> Unit,
 ) {
+    val listState = rememberLazyListState()
 
     val context = LocalContext.current
 
@@ -150,9 +152,10 @@ fun MixShowDetailsScreen(
         }
 
         LazyColumn(
-            contentPadding = PaddingValues(bottom = 24.dp),
+            state = listState,
             verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+            // No bottom padding: the copyright footer is the last element of the page.
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
         ) {
 
             item {
@@ -338,6 +341,10 @@ fun MixShowDetailsScreen(
                     }
                 }
             }
+
+            // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+            item { LazyFooterGap(listState) }
+            item { AppFooterBar() }
         }
     }
 }
@@ -417,15 +424,10 @@ private fun MixShowLikesBadge(
 
 private fun isOnlineDetails(context: android.content.Context): Boolean {
     val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        val network = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
-        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-    } else {
-        @Suppress("DEPRECATION")
-        cm.activeNetworkInfo?.isConnected == true
-    }
+    val network = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(network) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
 

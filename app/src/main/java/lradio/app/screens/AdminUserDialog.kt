@@ -355,11 +355,16 @@ internal fun adminLevelLabel(level: Int): String = when (level) {
     else -> "User"
 }
 
+private val ADMIN_DATE_FORMATTER: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+
 /** Unix seconds -> "dd.MM.yyyy HH:mm" (empty string for 0 / invalid). */
 internal fun formatAdminDate(seconds: Long): String {
     if (seconds <= 0L) return ""
     return try {
-        SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault()).format(Date(seconds * 1000L))
+        java.time.Instant.ofEpochSecond(seconds)
+            .atZone(java.time.ZoneId.systemDefault())
+            .format(ADMIN_DATE_FORMATTER)
     } catch (_: Throwable) {
         ""
     }

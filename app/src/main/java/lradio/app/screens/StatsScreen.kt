@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,6 +22,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.LazyFooterGap
 import java.text.DecimalFormat
 import java.util.Calendar
 import java.util.TimeZone
@@ -29,6 +32,7 @@ import java.util.TimeZone
 fun StatsScreen(
     onBack: () -> Unit
 ) {
+    val listState = rememberLazyListState()
     var days by remember { mutableStateOf(14) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -85,9 +89,9 @@ fun StatsScreen(
                     val m = model!!
 
                     LazyColumn(
+                        state = listState,
                         modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.spacedBy(14.dp),
-                        contentPadding = PaddingValues(bottom = 28.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         item {
                             Row(
@@ -223,6 +227,10 @@ fun StatsScreen(
                                 }
                             }
                         }
+
+                        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+                        item { LazyFooterGap(listState) }
+                        item { AppFooterBar() }
                     }
                 }
             }

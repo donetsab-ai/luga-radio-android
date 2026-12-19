@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -37,6 +38,8 @@ import lradio.app.ui.SharePreviewDialog
 import lradio.app.ui.siteCoverFrame
 import lradio.app.util.ShareRequest
 import lradio.app.util.ShareUtils
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.LazyFooterGap
 
 private const val TRACK_PAGE_PREFS = "main_screen_cache"
 
@@ -59,6 +62,7 @@ fun TrackPageScreen(
     onBack: () -> Unit,
     onOpenTrack: (String) -> Unit = {}
 ) {
+    val listState = rememberLazyListState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -246,8 +250,9 @@ fun TrackPageScreen(
                 Text(error ?: "Track not found", color = Color.White)
             }
             else -> LazyColumn(
+                state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp)
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp)
             ) {
                 item {
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -480,6 +485,10 @@ fun TrackPageScreen(
                         }
                     }
                 }
+
+                // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+                item { LazyFooterGap(listState) }
+                item { AppFooterBar() }
             }
         }
     SharePreviewDialog(request = shareRequest, onDismiss = { shareRequest = null })

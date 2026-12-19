@@ -33,20 +33,6 @@
          Ð”Ð¾Ð¿. Ñ†Ð²ÐµÑ‚Ð° Ð´Ð»Ñ Ð¼ÐµÐ½ÑŽ/Ð±Ð°Ñ€Ð¾Ð²
          ========================= -->
 
-    <!-- Drawer (Ð»ÐµÐ²Ð¾Ðµ Ð¼ÐµÐ½ÑŽ) -->
-    <color name="drawer_background">@color/menu_overlay_base</color>
-    <color name="drawer_divider">#33FFFFFF</color>
-
-    <!-- ÐŸÑƒÐ½ÐºÑ‚Ñ‹ Ð¼ÐµÐ½ÑŽ (Ð½ÐµÐ²Ñ‹Ð±Ñ€Ð°Ð½Ð½Ñ‹Ð¹ / Ð²Ñ‹Ð±Ñ€Ð°Ð½Ð½Ñ‹Ð¹) -->
-    <color name="drawer_item_unselected_bg">@color/menu_overlay_base</color>
-    <color name="drawer_item_selected_bg">@color/menu_overlay_active</color>
-
-    <color name="drawer_item_unselected_text">#FFFFFF</color>
-    <color name="drawer_item_selected_text">#FFFFFF</color>
-
-    <color name="drawer_item_unselected_icon">#FFFFFF</color>
-    <color name="drawer_item_selected_icon">#FFFFFF</color>
-
     <!-- TopAppBar -->
     <color name="topbar_icon">#FFFFFF</color>
 
@@ -76,11 +62,6 @@
     <color name="topbar_gradient_start">#9D0101</color>
     <color name="topbar_gradient_end">#5E0202</color>
 
-
-    <!-- ÐŸÑ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ð¾ÑÑ‚ÑŒ Ð¼ÐµÐ½ÑŽ 80% -->
-
-    <!-- Ð•Ð´Ð¸Ð½Ð°Ñ Ð½Ð°ÑÑ‚Ñ€Ð¾Ð¹ÐºÐ° Ð¿Ñ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ð¾ÑÑ‚Ð¸ Ð¼ÐµÐ½ÑŽ (Ð¼ÐµÐ½ÑÐ¹ Ð¢ÐžÐ›Ð¬ÐšÐž ÑÑ‚Ð¾ Ð·Ð½Ð°Ñ‡ÐµÐ½Ð¸Ðµ) -->
-    <color name="menu_overlay_base">#80000000</color>
 
 
     <!-- ÐÐºÑ‚Ð¸Ð²Ð½Ñ‹Ð¹ Ð¿ÑƒÐ½ÐºÑ‚ Ð¼ÐµÐ½ÑŽ (Ð¾Ñ€Ð°Ð½Ð¶ÐµÐ²Ñ‹Ð¹, Ñ‚Ð° Ð¶Ðµ Ð¿Ñ€Ð¾Ð·Ñ€Ð°Ñ‡Ð½Ð¾ÑÑ‚ÑŒ Ñ‡Ñ‚Ð¾ Ð¸ Ñƒ Ð¼ÐµÐ½ÑŽ) -->

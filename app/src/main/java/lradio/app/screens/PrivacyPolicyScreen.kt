@@ -2,10 +2,10 @@ package lradio.app.screens
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -19,12 +19,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PrivacyPolicyScreen(onBack: () -> Unit) {
+    // Nested inside AppScaffold, which already pads for the system bars (edge-to-edge on
+    // Android 16+): zero insets here so the status bar height is not applied twice.
     Scaffold(
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0, 0, 0, 0),
                 title = { Text("Privacy Policy") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -38,8 +45,9 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState())
+                // No bottom padding: the copyright footer is the last element of the page.
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                .verticalScroll(rememberRememberedScrollState(rememberScrollMemory("page.privacy")))
         ) {
             Text("Luga Radio", style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
@@ -89,6 +97,12 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
             Text("Contact", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
             Text("Email: lugaradiocyprus@gmail.com")
+            Spacer(Modifier.height(16.dp))
+
+            // Fill the remaining height so the footer stays at the bottom of short pages.
+            Spacer(Modifier.weight(1f))
+            // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+            AppFooterBar()
         }
     }
 }

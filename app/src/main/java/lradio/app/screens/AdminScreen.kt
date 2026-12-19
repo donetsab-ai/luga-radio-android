@@ -59,6 +59,9 @@ import lradio.app.ui.SiteCard
 import lradio.app.ui.SiteSectionHeading
 import org.json.JSONArray
 import org.json.JSONObject
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 
 private data class AdminSection(val id: String, val label: String)
 
@@ -404,7 +407,7 @@ private fun AdminUsersSection(token: String, currentUsername: String?) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.users")))) {
         AdminPanel("Users") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
@@ -451,6 +454,11 @@ private fun AdminUsersSection(token: String, currentUsername: String?) {
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 
     val opened = users.firstOrNull { it.optString("username") == openedName }
@@ -508,7 +516,7 @@ private fun AdminLiveSection(token: String) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.live")))) {
         AdminPanel("Live listener counter") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
@@ -548,6 +556,11 @@ private fun AdminLiveSection(token: String) {
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 
@@ -570,7 +583,7 @@ private fun AdminIpSection(token: String) {
         loading = false
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.ip")))) {
         AdminPanel("IP connections") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
@@ -593,6 +606,11 @@ private fun AdminIpSection(token: String) {
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 
@@ -639,7 +657,7 @@ private fun AdminCoversSection(token: String) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.covers")))) {
         AdminPanel("Track covers") {
             AdminStatusText(status)
             AdminField(query, { query = it }, "Search the track database (artist or title)")
@@ -663,6 +681,11 @@ private fun AdminCoversSection(token: String) {
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 
@@ -703,7 +726,7 @@ private fun AdminProposalsSection(token: String) {
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.proposals")))) {
         AdminPanel("Cover proposals") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
@@ -762,6 +785,11 @@ private fun AdminProposalsSection(token: String) {
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 
@@ -823,7 +851,7 @@ private fun AdminCoverFinderSection(token: String) {
 
     LaunchedEffect(Unit) { loadStats() }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.coverfinder")))) {
         AdminPanel("Auto-find covers") {
             AdminStatusText(status)
             val s = stats
@@ -863,6 +891,11 @@ private fun AdminCoverFinderSection(token: String) {
             )
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 

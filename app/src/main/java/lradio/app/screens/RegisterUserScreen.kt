@@ -27,7 +27,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +57,9 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.launch
 import lradio.app.auth.RegisterRepository
 import lradio.app.auth.AvatarUploadRepository
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 import java.io.File
 import java.io.FileOutputStream
 
@@ -163,8 +168,9 @@ fun RegisterUserScreen(
 
     Column(
         modifier = Modifier
-            .padding(16.dp)
-            .fillMaxWidth(),
+            .fillMaxSize()
+            .verticalScroll(rememberRememberedScrollState(rememberScrollMemory("page.registeruser")))
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text(
@@ -369,6 +375,11 @@ fun RegisterUserScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page.
+        AppFooterBar()
     }
 }
 

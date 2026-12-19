@@ -13,13 +13,23 @@ object CoverRepository {
     private const val MANIFEST_TTL_MS = 30 * 60 * 1000L
 
     // In-memory cover buffer for the session: key = normalized track name ("" = no cover, negative cache).
-    private val memoryCache = java.util.concurrent.ConcurrentHashMap<String, String>()
+    // Bounded LRU: the session can see thousands of different tracks, the strings are tiny but the
+    // map used to grow without any limit.
+    private val memoryCache = java.util.Collections.synchronizedMap(
+        object : java.util.LinkedHashMap<String, String>(256, 0.75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean =
+                size > 500
+        }
+    )
     private const val NONE = "-"
+
+    private val MP3_EXT_REGEX = Regex("(?i)\\.mp3$")
+    private val SPACES_REGEX = Regex("\\s+")
 
     fun normalizeKey(name: String): String =
         name.trim()
-            .replace(Regex("(?i)\\.mp3$"), "")
-            .replace(Regex("\\s+"), " ")
+            .replace(MP3_EXT_REGEX, "")
+            .replace(SPACES_REGEX, " ")
             .lowercase()
             .trim()
 

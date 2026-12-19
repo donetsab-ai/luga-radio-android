@@ -3,7 +3,6 @@ package lradio.app.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -31,11 +31,14 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import lradio.app.network.AirBaseShowRepository
 import lradio.app.network.PodcastMainRepository
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.LazyFooterGap
 
 @Composable
 fun PodcastScreen(
     onEpisodeSelected: (EpisodePlayerModel) -> Unit,
 ) {
+    val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val covers = remember { androidx.compose.runtime.mutableStateMapOf<String, String>() }
 
@@ -53,9 +56,10 @@ fun PodcastScreen(
     }
 
     LazyColumn(
-        contentPadding = PaddingValues(bottom = 24.dp),
+        state = listState,
         verticalArrangement = Arrangement.spacedBy(0.dp),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+        // No bottom padding: the copyright footer is the last element of the page.
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)
     ) {
         item {
             val headerBg = Color(0xFF8E1A1A)
@@ -106,7 +110,11 @@ fun PodcastScreen(
             }
         }
     
-            item { Spacer(modifier = Modifier.height(12.dp)) }
+            item { LazyFooterGap(listState) }
+            item {
+                Spacer(modifier = Modifier.height(12.dp))
+                AppFooterBar()
+            }
 }
 }
 
@@ -159,13 +167,16 @@ private fun PodcastEpisodeRow(
     }
 }
 
+private val PODCAST_DATE_FORMATTER: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy")
+
 private fun formatEpochDateOnly(epochMs: Long?): String? {
     if (epochMs == null) return null
     return try {
         val dt = java.time.Instant.ofEpochMilli(epochMs)
             .atZone(java.time.ZoneId.systemDefault())
             .toLocalDate()
-        dt.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+        dt.format(PODCAST_DATE_FORMATTER)
     } catch (_: Exception) {
         null
     }

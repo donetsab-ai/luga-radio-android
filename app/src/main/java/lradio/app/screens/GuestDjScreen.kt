@@ -5,7 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -27,6 +26,9 @@ import lradio.app.network.GuestDjForm
 import lradio.app.network.GuestDjRepository
 import lradio.app.util.COUNTRIES
 import lradio.app.util.countryFlagEmoji
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 
 /** Guest DJ submission form (site 7.13 / ?page=submit). */
 @Composable
@@ -207,8 +209,9 @@ fun GuestDjScreen(onBack: () -> Unit = {}) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .verticalScroll(rememberRememberedScrollState(rememberScrollMemory("page.guestdj")))
+                // No bottom padding: the copyright footer is the last element of the page.
+                .padding(start = 16.dp, end = 16.dp, top = 6.dp)
         ) {
             Text(
                 text = "Get Your Mix Heard on LUGA RADIO",
@@ -448,6 +451,11 @@ fun GuestDjScreen(onBack: () -> Unit = {}) {
             }
 
             Spacer(Modifier.height(16.dp))
+
+            // Fill the remaining height so the footer stays at the bottom of short pages.
+            Spacer(Modifier.weight(1f))
+            // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+            AppFooterBar()
         }
     }
 }

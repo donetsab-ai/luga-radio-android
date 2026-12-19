@@ -46,6 +46,9 @@ import lradio.app.network.AdminApi
 import lradio.app.network.SiteApi
 import org.json.JSONArray
 import org.json.JSONObject
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 
 internal val GDJ_SOCIALS = listOf(
     "instagram" to "Instagram",
@@ -134,7 +137,7 @@ internal fun AdminGuestSection(token: String) {
         return
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.guest")))) {
         AdminPanel("Guest DJ Submissions") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
@@ -226,6 +229,11 @@ internal fun AdminGuestSection(token: String) {
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 @Composable
@@ -301,7 +309,7 @@ private fun AdminGuestDetail(id: String, title: String, token: String, onBack: (
     val st = sub?.optString("status").orEmpty()
     val imageData = d?.optString("image_data").orEmpty()
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.guest.detail")))) {
         AdminPanel("Guest DJ submission") {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -669,5 +677,10 @@ private fun AdminGuestDetail(id: String, title: String, token: String, onBack: (
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }

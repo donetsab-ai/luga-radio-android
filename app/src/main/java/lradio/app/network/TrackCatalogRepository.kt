@@ -29,18 +29,26 @@ object TrackCatalogRepository {
     @Volatile private var cached: List<CatalogTrack> = emptyList()
     @Volatile private var cacheAtMs: Long = 0L
 
+    // Precompiled: normalize() runs for every row of every track list on each recomposition.
+    private val MP3_TAIL_REGEX = Regex("(?i)\\.mp3\\s*$")
+    private val MP3_EXT_REGEX = Regex("(?i)\\.mp3$")
+    private val DASH_SPACES_REGEX = Regex("\\s*-\\s*")
+    private val SPACES_REGEX = Regex("\\s+")
+    private val APOSTROPHES_REGEX = Regex("[’'`´’]")
+    private val NON_ALNUM_REGEX = Regex("[^\\p{L}\\p{N}]+")
+
     fun normalize(s: String): String =
         s.trim()
             .lowercase()
             .replace('–', '-')
             .replace('—', '-')
             .replace('_', ' ')
-            .replace(Regex("(?i)\\.mp3\\s*$"), "")
-            .replace(Regex("\\s*-\\s*"), "-")
-            .replace(Regex("\\s+"), " ")
+            .replace(MP3_TAIL_REGEX, "")
+            .replace(DASH_SPACES_REGEX, "-")
+            .replace(SPACES_REGEX, " ")
             .trim()
 
-    fun stripMp3(s: String): String = s.trim().replace(Regex("(?i)\\.mp3$"), "").trim()
+    fun stripMp3(s: String): String = s.trim().replace(MP3_EXT_REGEX, "").trim()
 
     fun artistOf(raw: String): String {
         val s = stripMp3(raw)
@@ -125,10 +133,10 @@ object TrackCatalogRepository {
     private fun looseKey(s: String): String =
         s.trim()
             .lowercase()
-            .replace(Regex("(?i)\\.mp3\\s*$"), "")
-            .replace(Regex("[’'`´’]"), "")
-            .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-            .replace(Regex("\\s+"), " ")
+            .replace(MP3_TAIL_REGEX, "")
+            .replace(APOSTROPHES_REGEX, "")
+            .replace(NON_ALNUM_REGEX, " ")
+            .replace(SPACES_REGEX, " ")
             .trim()
 
     /**

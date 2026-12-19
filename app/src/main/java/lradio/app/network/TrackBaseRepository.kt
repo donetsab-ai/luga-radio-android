@@ -28,6 +28,13 @@ class TrackBaseRepository(
 
     private val cacheTtlMs: Long = 5 * 60 * 1000
 
+    private companion object {
+        // Precompiled once: normalizeKey() runs for every track row on each recomposition.
+        val MP3_TAIL_REGEX = Regex("(?i)\\.mp3\\s*$")
+        val DASH_SPACES_REGEX = Regex("\\s*-\\s*")
+        val SPACES_REGEX = Regex("\\s+")
+    }
+
     @Volatile private var cacheAtMs: Long = 0
     @Volatile private var cached: Map<String, TrackMeta> = emptyMap()
 
@@ -148,9 +155,9 @@ class TrackBaseRepository(
             .replace('–', '-')
             .replace('—', '-')
             .replace('_', ' ')
-            .replace(Regex("(?i)\\.mp3\\s*$"), "")
-            .replace(Regex("\\s*-\\s*"), "-")
-            .replace(Regex("\\s+"), " ")
+            .replace(MP3_TAIL_REGEX, "")
+            .replace(DASH_SPACES_REGEX, "-")
+            .replace(SPACES_REGEX, " ")
             .trim()
     }
 

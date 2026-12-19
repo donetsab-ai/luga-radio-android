@@ -29,6 +29,12 @@ class Top40Repository(
         val score: Int
     )
 
+    private companion object {
+        // Precompiled: normalizeKey() is called for every row of the chart on each recomposition.
+        val MP3_TAIL_REGEX = Regex("(?i)\\.mp3\\s*$")
+        val SPACES_REGEX = Regex("\\s+")
+    }
+
     data class Top40Index(
         val entries: List<Top40Entry>,
         val keySet: Set<String>
@@ -61,7 +67,7 @@ class Top40Repository(
                 val parts = line.split('|')
                 val rawName = parts.getOrNull(1)?.trim().orEmpty()
                 if (rawName.isBlank()) return@forEach
-                val cleanTitle = rawName.replace(Regex("(?i)\\.mp3\\s*$"), "").trim()
+                val cleanTitle = rawName.replace(MP3_TAIL_REGEX, "").trim()
                 val likes = parts.getOrNull(0)?.trim()?.replace(',', '.')?.toDoubleOrNull()?.toInt() ?: 0
                 val dateAdded = parts.getOrNull(2)?.trim()?.toLongOrNull()
                 val style = parts.getOrNull(3)?.trim().orEmpty()
@@ -196,8 +202,8 @@ class Top40Repository(
         // Site logic: strtolower(trim(title)), .mp3 dropped, collapse double spaces.
         return decodeHtmlEntities(s)
             .lowercase()
-            .replace(Regex("(?i)\\.mp3\\s*$"), "")
-            .replace(Regex("\\s+"), " ")
+            .replace(MP3_TAIL_REGEX, "")
+            .replace(SPACES_REGEX, " ")
             .trim()
     }
 

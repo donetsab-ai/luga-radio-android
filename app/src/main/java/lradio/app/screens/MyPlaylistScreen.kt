@@ -5,7 +5,6 @@ import android.content.Intent
 import android.app.DownloadManager
 import android.os.Environment
 import android.widget.Toast
-import android.os.Build
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -119,6 +118,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import org.json.JSONArray
 import org.json.JSONObject
 import lradio.app.network.sendTrackLike
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.LazyFooterGap
 import androidx.compose.ui.text.style.TextAlign
 import android.view.MotionEvent
 import androidx.compose.foundation.Canvas
@@ -1285,7 +1286,7 @@ private fun PlaylistDetailsView(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         // No global padding: make this screen align like Main/Tracks played.
         // We apply per-item padding instead.
-        modifier = Modifier.fillMaxSize().padding(bottom = 16.dp)
+        modifier = Modifier.fillMaxSize()
     ) {
         item {
             val headerBg = Color(0xFF8E1A1A)
@@ -1834,6 +1835,10 @@ IconButton(onClick = {
                 }
             }
                 }
+
+                // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+                item { LazyFooterGap(listState) }
+                item { AppFooterBar() }
             }
         }
 
@@ -2421,10 +2426,6 @@ private fun loadCachedPlaylistTracks(context: Context, playlistId: String): List
 private fun isDeviceOnline(context: Context): Boolean {
     return try {
         val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            @Suppress("DEPRECATION")
-            return cm.activeNetworkInfo?.isConnected == true
-        }
         val network = cm.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(network) ?: return false
         caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&

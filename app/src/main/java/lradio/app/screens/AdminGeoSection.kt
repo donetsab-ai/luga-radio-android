@@ -37,12 +37,18 @@ import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 
 /**
  * Admin listener geography (site renderAdminGeo): password form + "Run sampler now" link,
  * stat cards (listeners now, countries 24h, samples 24h, cached addresses, lookup queue),
  * last-run and collection footnotes and the per-country list with flags.
  */
+private val ADMIN_GEO_TIME_FORMATTER: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+
 @Composable
 internal fun AdminGeoSection(token: String) {
     val context = LocalContext.current
@@ -89,7 +95,7 @@ internal fun AdminGeoSection(token: String) {
         else -> "Using the built-in default password. Save the current one if the stream host changes it."
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.geo")))) {
         AdminPanel("Listener geography") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
@@ -159,8 +165,8 @@ internal fun AdminGeoSection(token: String) {
             val lastRun = payload?.optJSONObject("last_run")
             val lastRunText = if (lastRun != null) {
                 val whenText = try {
-                    SimpleDateFormat("HH:mm", Locale.getDefault())
-                        .format(Date(lastRun.optLong("time", 0L) * 1000L))
+                    ADMIN_GEO_TIME_FORMATTER
+                        .format(java.time.Instant.ofEpochSecond(lastRun.optLong("time", 0L)).atZone(java.time.ZoneId.systemDefault()))
                 } catch (_: Throwable) {
                     ""
                 }
@@ -222,5 +228,10 @@ internal fun AdminGeoSection(token: String) {
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }

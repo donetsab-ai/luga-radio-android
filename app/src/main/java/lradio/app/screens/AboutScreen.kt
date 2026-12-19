@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -41,6 +40,9 @@ import lradio.app.R
 import lradio.app.auth.UserSession
 import lradio.app.network.ContactRepository
 import lradio.app.ui.SiteCard
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 
 private data class AboutValue(val number: String, val title: String, val text: String)
 
@@ -208,8 +210,9 @@ fun AboutScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(12.dp),
+            .verticalScroll(rememberRememberedScrollState(rememberScrollMemory("page.about")))
+            // No bottom padding: the copyright footer is the last element of the page.
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SiteCard {
@@ -242,6 +245,11 @@ fun AboutScreen(
         }
         ABOUT_VALUES.forEach { v -> AboutValueCard(v) }
         Spacer(Modifier.height(4.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 

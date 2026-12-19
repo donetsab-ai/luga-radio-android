@@ -19,6 +19,8 @@ object ArtworkRepository {
 
     private const val TAG = "ArtworkRepository"
 
+    private val ITUNES_SIZE_REGEX = Regex("/(\\d+)x(\\d+)bb\\.")
+
     suspend fun findArtworkUrl(artist: String, title: String): String? {
         val combined = listOf(artist.trim(), title.trim())
             .filter { it.isNotBlank() }
@@ -118,7 +120,6 @@ object ArtworkRepository {
     private fun upgradeITunesArtworkUrl(url: String, size: Int): String {
         // Typical format: .../100x100bb.jpg or .../60x60bb.jpg
         // Replace the size chunk with a bigger one.
-        val pattern = Regex("/(\\d+)x(\\d+)bb\\.")
-        return pattern.replace(url) { "/${size}x${size}bb." }
+        return ITUNES_SIZE_REGEX.replace(url) { "/${size}x${size}bb." }
     }
 }

@@ -4,7 +4,6 @@ import android.widget.Toast
 import android.util.Log
 import android.content.res.Configuration
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.text.style.TextDecoration
 import lradio.app.auth.ForgotPasswordRepository
@@ -12,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -50,6 +50,9 @@ import lradio.app.auth.GoogleAuthRepository
 import lradio.app.auth.UserSession
 import lradio.app.ui.GoogleSignInDialog
 import lradio.app.util.countryFlagEmoji
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -72,7 +75,7 @@ fun RegistrationScreen(
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val scrollState = rememberScrollState()
+    val scrollState = rememberRememberedScrollState(rememberScrollMemory("page.registration"))
 
     // Ensure we have registration date even for sessions loaded from cache (older versions).
     LaunchedEffect(session?.username) {
@@ -146,9 +149,10 @@ fun RegistrationScreen(
 
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .verticalScroll(scrollState)
-            .padding(16.dp),
+            // No bottom padding: the copyright footer is the last element of the page.
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         if (session == null) {
@@ -570,6 +574,11 @@ fun RegistrationScreen(
                 )
             }
         }
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 
     // Google account picker (Google Identity Services in a WebView) — returns the ID token.

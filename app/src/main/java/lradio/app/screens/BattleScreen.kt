@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -38,6 +39,8 @@ import lradio.app.network.TrackCatalogRepository
 import lradio.app.playlists.PlaylistStore
 import lradio.app.ui.SiteCard
 import lradio.app.ui.SiteSectionHeading
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.LazyFooterGap
 
 /** Track Battle (site 7.12): daily A/B battle, voting, results, history, track nominations. */
 @Composable
@@ -45,6 +48,7 @@ fun BattleScreen(
     controller: MediaController?,
     onBack: () -> Unit = {}
 ) {
+    val listState = rememberLazyListState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -229,8 +233,9 @@ fun BattleScreen(
 
         val b = battle
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = 24.dp)
+            contentPadding = PaddingValues(start = 14.dp, end = 14.dp)
         ) {
             if (loading && b == null) {
                 item {
@@ -503,6 +508,10 @@ fun BattleScreen(
                 }
                 Spacer(Modifier.height(8.dp))
             }
+
+            // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+            item { LazyFooterGap(listState) }
+            item { AppFooterBar() }
         }
     }
 }

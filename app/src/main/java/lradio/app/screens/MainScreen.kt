@@ -2,8 +2,6 @@
 
 package lradio.app.screens
 
-import android.annotation.SuppressLint
-import android.os.Build
 
 import android.content.res.Configuration
 import android.content.Intent
@@ -38,7 +36,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -69,7 +66,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Color
@@ -98,12 +94,6 @@ import java.net.URLDecoder
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -128,7 +118,11 @@ import java.time.ZonedDateTime
 import java.time.ZoneOffset
 import lradio.app.network.AirBaseScheduleRepository
 import lradio.app.ui.GeoListenersBlock
-import androidx.compose.foundation.rememberScrollState
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.LazyFooterGap
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedLazyListState
+import lradio.app.ui.rememberRememberedScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.unit.Dp
 
@@ -207,7 +201,7 @@ private suspend fun fetchLastPlayedTracks(): List<PlayedTrack> = withContext(Dis
     }
 
     val deviceZone = ZoneId.systemDefault()
-    val timeFmt = DateTimeFormatter.ofPattern("HH:mm")
+    val timeFmt = MAIN_HM_FORMATTER
 
     fun parseQueryParams(s: String): Map<String, String> {
         val raw = s.trim().trimStart('?')
@@ -408,6 +402,12 @@ private fun saveHistory(context: Context, list: List<PlayedTrack>, sig: String) 
         .apply()
 }
 
+private val ARTWORK_THUMB_SIZE_REGEX = Regex("/(?:\\d+)x(?:\\d+)bb\\.")
+
+// The cover URL cache is kept in SharedPreferences (which stays in memory): without a cap it grew
+// with every track ever played - a few hundred entries are plenty for instant offline artwork.
+private const val ART_CACHE_MAX_ENTRIES = 300
+
 private fun loadArtworkCache(context: Context): Map<String, String?> {
     val prefs = mainPrefs(context)
     val json = prefs.getString(KEY_ART_CACHE_JSON, null) ?: return emptyMap()
@@ -420,7 +420,7 @@ private fun loadArtworkCache(context: Context): Map<String, String?> {
             // Upgrade old low-res iTunes thumbnails (100x100 / 60x60) stored by earlier versions to 1200 px.
             val v = obj.optString(k, "")
                 .takeIf { it.isNotBlank() }
-                ?.replace(Regex("/(?:\\d+)x(?:\\d+)bb\\."), "/1200x1200bb.")
+                ?.replace(ARTWORK_THUMB_SIZE_REGEX, "/1200x1200bb.")
             map[k] = v
         }
         map
@@ -430,8 +430,14 @@ private fun loadArtworkCache(context: Context): Map<String, String?> {
 }
 
 private fun saveArtworkCache(context: Context, map: Map<String, String?>) {
+    // JSONObject keeps insertion order and new tracks are appended last, so the tail is the newest.
+    val entries = if (map.size > ART_CACHE_MAX_ENTRIES) {
+        map.entries.toList().takeLast(ART_CACHE_MAX_ENTRIES)
+    } else {
+        map.entries.toList()
+    }
     val obj = JSONObject()
-    map.forEach { (k, v) -> obj.put(k, v ?: "") }
+    entries.forEach { (k, v) -> obj.put(k, v ?: "") }
     mainPrefs(context).edit().putString(KEY_ART_CACHE_JSON, obj.toString()).apply()
 }
 
@@ -453,10 +459,6 @@ private fun saveNowArtwork(context: Context, requestKey: String, url: String?) {
 
 private fun mainHasInternet(context: Context): Boolean {
     val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-        @Suppress("DEPRECATION")
-        return cm.activeNetworkInfo?.isConnected == true
-    }
     val network = cm.activeNetwork ?: return false
     val caps = cm.getNetworkCapabilities(network) ?: return false
     return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
@@ -476,10 +478,15 @@ fun MainScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    val listState = rememberLazyListState()
+    // Reading position: the portrait page is a LazyColumn while the landscape page is a plain
+    // scroll Column, so their scroll states are different objects. `scrollMemory` keeps the
+    // position (as a 0..1 fraction of the page) and both layouts restore it after a rotation.
+    val scrollMemory = rememberScrollMemory("screen.main")
 
     val configuration = LocalConfiguration.current
 val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+
+    val listState = rememberRememberedLazyListState(scrollMemory, active = !isLandscape)
 
     // UI state
     var isRefreshingInternal by remember { mutableStateOf(false) }
@@ -1005,12 +1012,13 @@ todayMixShowModels = all.mapNotNull { e ->
             .pullRefresh(pullRefreshState)
     ) {
         if (isLandscape) {
-            val pageScroll = rememberScrollState()
+            val pageScroll = rememberRememberedScrollState(scrollMemory)
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .verticalScroll(pageScroll)
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    // No bottom padding: the copyright footer is the last element of the page.
+                    .padding(start = 14.dp, end = 14.dp, top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 // Site desktop hero-panel: cover on the left, title / actions / live stats on the right.
@@ -1108,14 +1116,19 @@ todayMixShowModels = all.mapNotNull { e ->
                 GeoListenersBlock(modifier = Modifier.fillMaxWidth())
 
                 Spacer(modifier = Modifier.height(2.dp))
+
+                // Fill the remaining height so the footer stays at the bottom of short pages.
+                Spacer(Modifier.weight(1f))
+                // Copyright strip: end of the page content (visible only when scrolled to the end).
+                AppFooterBar()
             }
         } else {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                contentPadding = PaddingValues(bottom = 16.dp),
+                    // No bottom padding: the copyright footer is the last element of the page.
+                    .padding(start = 14.dp, end = 14.dp, top = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {
@@ -1212,6 +1225,10 @@ todayMixShowModels = all.mapNotNull { e ->
                 item {
                     GeoListenersBlock(modifier = Modifier.fillMaxWidth())
                 }
+
+                // Copyright strip: end of the page content (visible only when scrolled to the end).
+                item { LazyFooterGap(listState) }
+                item { AppFooterBar() }
             }
         }
 
@@ -1220,15 +1237,6 @@ todayMixShowModels = all.mapNotNull { e ->
             state = pullRefreshState,
             modifier = Modifier.align(Alignment.TopCenter)
         )
-
-        if (!isLandscape) {
-            LazyColumnScrollbar(
-                state = listState,
-                modifier = Modifier
-                    .padding(end = 2.dp)
-                    .align(Alignment.CenterEnd)
-            )
-        }
     }
     SharePreviewDialog(request = shareRequest, onDismiss = { shareRequest = null })
 }
@@ -1779,61 +1787,6 @@ private fun Top40Badge(modifier: Modifier = Modifier) {
 }
 
 
-@SuppressLint("FrequentlyChangedStateReadInComposition")
-@Composable
-private fun LazyColumnScrollbar(
-    state: LazyListState,
-    modifier: Modifier = Modifier
-) {
-    val layoutInfo = state.layoutInfo
-    val visibleItems = layoutInfo.visibleItemsInfo
-    if (layoutInfo.totalItemsCount == 0 || visibleItems.isEmpty()) return
-
-    val viewportHeightPx = (layoutInfo.viewportEndOffset - layoutInfo.viewportStartOffset).toFloat()
-    if (viewportHeightPx <= 0f) return
-
-    val avgItemSizePx = (visibleItems.sumOf { it.size }.toFloat() / visibleItems.size.coerceAtLeast(1))
-    val totalContentHeightPx = avgItemSizePx * layoutInfo.totalItemsCount
-
-    // Если всё вмещается — индикатор не нужен
-    if (totalContentHeightPx <= viewportHeightPx + 1f) return
-
-    val scrollY = state.firstVisibleItemIndex * avgItemSizePx + state.firstVisibleItemScrollOffset
-    val minThumb = kotlin.math.min(24f, viewportHeightPx)
-    val thumbHeight = (viewportHeightPx * viewportHeightPx / totalContentHeightPx)
-        .coerceIn(minThumb, viewportHeightPx)
-
-    val maxThumbTop = (viewportHeightPx - thumbHeight).coerceAtLeast(0f)
-    val thumbTop = ((scrollY / (totalContentHeightPx - viewportHeightPx)) * maxThumbTop)
-        .coerceIn(0f, maxThumbTop)
-
-    val trackColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
-    val thumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-
-    Canvas(
-        modifier = modifier
-            .fillMaxHeight()
-            .width(4.dp)
-    ) {
-        // фон-трек (чуть заметный)
-        drawRoundRect(
-            color = trackColor,
-            topLeft = Offset(0f, 0f),
-            size = Size(size.width, size.height),
-            cornerRadius = CornerRadius(x = size.width, y = size.width)
-        )
-
-        // ползунок
-        drawRoundRect(
-            color = thumbColor,
-            topLeft = Offset(0f, thumbTop),
-            size = Size(size.width, thumbHeight),
-            cornerRadius = CornerRadius(x = size.width, y = size.width)
-        )
-    }
-}
-
-
 private fun normalizeKey(raw: String): String {
     // нормализуем для сравнения и устойчивого ключа (схлопываем пробелы, подчёркивания, суффикс .mp3)
     return raw
@@ -2284,8 +2237,10 @@ private fun mainDayOfWeekFromRaw(raw: String): DayOfWeek? {
 }
 
 
+private val MAIN_HM_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+
 private fun mainParseTimeOrNull(raw: String): LocalTime? = try {
-    LocalTime.parse(raw.trim(), DateTimeFormatter.ofPattern("HH:mm"))
+    LocalTime.parse(raw.trim(), MAIN_HM_FORMATTER)
 } catch (_: Exception) {
     null
 }
@@ -2305,7 +2260,7 @@ private fun mainConvertFromCyprusToLocal(baseDay: DayOfWeek, baseTime: LocalTime
 
     val local = dateCyprus.atTime(baseTime).atZone(MAIN_CYPRUS_ZONE).withZoneSameInstant(ZoneId.systemDefault())
     val localDay = local.dayOfWeek.name.lowercase().replaceFirstChar { it.uppercase() }
-    val localTime = local.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm"))
+    val localTime = local.toLocalTime().format(MAIN_HM_FORMATTER)
     return localDay to localTime
 }
 // --- end helpers ---

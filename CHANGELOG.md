@@ -1,3 +1,123 @@
+## [3.25] - 2026-12-19
+
+### Fixed (Google Play policy: "Unsafe Implementation of WebView SSL Error Handler")
+- **Google Sign-In WebView accepted every certificate error silently** (`ui/GoogleSignInDialog.kt`; Play Console pointed at version code 14, class `lradio.app.ui.GoogleSignInDialogKt$GoogleSignInDialog$1$1$1$1$prepare$1`): `onReceivedSslError` called `sslHandler.proceed()` unconditionally, so the user never learned that the certificate was not trusted. Now:
+  - new `SslErrorPromptController` (same file): `onReceivedSslError` only queues the `SslErrorHandler` and shows a "Security certificate problem" alert (host shown when known) with **Continue** (`proceed()`) and **Cancel** (`cancel()`); dismissing the alert cancels the load as well;
+  - certificate errors that arrive while the question is already on screen are answered with the same decision, and a host the user once accepted ("Continue") is not asked about again - the Google Identity Services script still loads on devices with a reduced trust store (lradio.in / Google chains);
+  - the `@SuppressLint("WebViewClientOnReceivedSslError")` suppression is gone (the handler is no longer "unsafe"), `SslErrorHandler`/`SslError` are imported instead of fully qualified names.
+- `versionCode` 14 -> 15, `versionName` 1.2.2 -> 1.2.3 for the new Play Console upload.
+
+## [3.24] - 2026-12-17
+
+### Changed (memory / allocation optimisation)
+- **Artwork is no longer kept at full resolution** (`RadioService.kt`):
+  - `downloadBitmap()` now scales the decoded cover to `ARTWORK_MAX_PX = 512` (`scaleArtwork()`, the source bitmap is recycled) instead of holding the 1200x1200 iTunes cover (5.7 MB as a Bitmap);
+  - `MediaMetadata.artworkData` is encoded as **JPEG quality 88** for photos (`bitmapToArtworkBytes()`), PNG is kept only when the bitmap has alpha (station logo) - the previous PNG-at-100 payload was 1.5-2.5 MB per cover, now ~50-90 KB;
+  - the station-logo fallback payload is encoded once (`fallbackArtworkBytes` lazy) instead of on every "no cover" metadata update;
+  - `onDemandArtworkCache` (playlist/episode artwork for Android Auto) is capped at 12 entries instead of 25 (with the new size that is < 1 MB instead of up to ~50 MB), and the temporary bitmap is recycled after encoding.
+- **`SharedPreferences` artwork URL cache is capped** (`MainScreen.kt`): `saveArtworkCache()` keeps the newest 300 entries (it grew with every track ever played; SharedPreferences keeps the whole JSON in memory), the size-upgrade regex is precompiled.
+- **Unbounded in-memory maps became bounded LRUs**: `CoverRepository.memoryCache` (500 entries) and `BattleRepository.mediaCache` (512 entries) - both used to grow for every track seen/opened.
+- **Precompiled regexes** in the hot normalization helpers (called for every track row on each recomposition): `TrackCatalogRepository`, `TrackBaseRepository`, `Top40Repository`, `CoverRepository`, `BattleRepository`, `ArtworkRepository`, `RadioService` (poll/metadata), `MainActivity` (title cleanup).
+- **Cached date/time formatters** instead of creating `SimpleDateFormat`/`DateTimeFormatter` per call: `ChatScreen.currentTimeString`, `PodcastScreen`, `AdminListenersSection` (HM/HMS), `AdminGeoSection`, `AdminUserDialog`, `TrackCommentsSection`, `MainScreen` schedule helpers.
+- **`AmbientBackdrop`** caches its radial-gradient brushes (`HashMap<Long, Brush>` per composition) and translates the drawing origin to the animated blob centre - 5 new shaders per animation frame are gone.
+
+### Measured on the phone (SM-S711B, `dumpsys meminfo lradio.app`)
+- Idle on the Main screen 14 s after a cold start: **PSS 236.0 MB -> 225.9 MB** (Java heap 37.3 -> 33.3 MB, Native heap 54.6 -> 49.5 MB, Graphics 34.0 -> 33.7 MB).
+- While streaming live radio (artwork for the current track loaded): Native heap 38.2 MB, PSS 231.4 MB, no errors in logcat.
+- `compileDebugKotlin` (0 warnings), `assembleDebug`, `lintDebug` ("No issues found.").
+
+## [3.23] - 2026-12-17
+
+### Fixed
+- **Removed the faint scrollbar on the right** (`MainScreen.kt`, `Top40Screen.kt`): the custom `LazyColumnScrollbar` painted a full-height 4 dp track (`onSurface` 10% alpha) plus a thumb over every list, which showed as a barely visible vertical strip on the Main page and Top 40. The composable (and its `Canvas`/`Offset`/`Size`/`CornerRadius`/`SuppressLint`/`fillMaxHeight`/`LazyListState` imports) is gone; the pages now scroll without any overlay bar.
+- **Chat screen: the copyright strip no longer sits above the composer and the input no longer runs under the phone navigation buttons** (`ChatScreen.kt`): the page is now a `Column(fillMaxSize)` holding the card (`weight(1f)`) + `AppFooterBar()` at the bottom; the footer item was removed from the `LazyColumn`. `AppFooterBar` paints its own background over the system navigation bar, so the composer sits right above the footer and clear of the nav buttons. Verified on the phone (1080x2340): composer row y 2023-2070, copyright text y 2149-2205 (above the nav bar).
+- **Footer no longer hangs in the middle of short pages** (`AppFooterBar` usage on all screens):
+  - `Column` + `verticalScroll` pages: the content column is `fillMaxSize()`, and a `Spacer(Modifier.weight(1f))` right before `AppFooterBar()` pushes the footer to the bottom when the page is shorter than the screen (About, Guest DJ, Privacy Policy, Listeners, Registration, Admin sections/tabs - 22 places). `EditUserScreen`, `EpisodePlayerScreen` and `RegisterUserScreen` got `fillMaxSize()` + `verticalScroll(rememberRememberedScrollState(...))` (they did not scroll at all before).
+  - `LazyColumn` pages: new `LazyFooterGap(state)` in `ui/AppFooter.kt` - an item placed just before the footer (`item { LazyFooterGap(listState) }`) that takes the remaining height when the whole list fits the screen and is 0 dp on long lists (Main, Top 40, My Playlist, MixShows x2, Podcast, TrackSearch, TrackPage, Battle, MixShowDetails, Stats). The lists that had no explicit state got a `rememberLazyListState()` for it.
+  - Verified on the phone: the user page (Registration, logged in) now shows "Copyright (c) 2005-2026" at y 2149 instead of right under the content (~y 1350).
+- `compileDebugKotlin` (0 warnings), `assembleDebug`, `lintDebug` ("No issues found.").
+
+## [3.22] - 2026-12-17
+
+### Changed
+- **`minSdk` 21 -> 24** (`app/build.gradle.kts`): Google Play requires SDK 24+ for its automatic protection and rejects the App Bundle otherwise ("Для автоматической защиты в Google Play требуется SDK 24 или более поздней версии. Минимальная версия SDK в загруженном наборе App Bundle: 21"). Verified: `aapt2 dump badging` on the debug APK reports `minSdkVersion:'24'`, the release bundle manifest (`bundle_manifest/release/.../AndroidManifest.xml`) has `minSdkVersion="24"`, `:app:bundleRelease` builds `app-release.aab`.
+- Removed the now dead API < 23 branches (`ConnectivityManager.activeNetworkInfo` + `@Suppress("DEPRECATION")`): the network checks now always use `activeNetwork` / `NetworkCapabilities` - `RadioService.isOnlineForAuto`, `MainScreen.mainHasInternet`, `MyPlaylistScreen.isDeviceOnline`, `ChatScreen.isOnline`, `MixShowsScreen.isOnline`, `MixShowDetailsScreen.isOnlineDetails`, `Top40Screen.isOnline`; the unused `android.os.Build` imports are gone from those files.
+- Still valid guards kept: `Build.VERSION.SDK_INT >= P` (ImageDecoder, `MainActivity`) and `>= 31` (Visualizer measurement mode).
+- `compileDebugKotlin` (0 warnings), `assembleDebug`, `lintDebug` ("No issues found."), `bundleRelease` - `BUILD SUCCESSFUL`.
+
+## [3.21] - 2026-12-17
+
+### Added
+- **Pages keep their scroll position across rotation** (`ui/ScrollMemory.kt` + screens):
+  - new `ScrollMemory` (process-wide, keyed per page) storing the reading position as a 0..1 fraction of the scrollable content plus the first visible item of lazy lists;
+  - `rememberRememberedScrollState(memory)` for `Column` + `verticalScroll` pages and `rememberRememberedLazyListState(memory)` for `LazyColumn` pages: both restore the position on every orientation change (the effect is keyed on the layout orientation) and record it only when the user really scrolls - a restored/settled value is not written back, so content that loads a bit later cannot shrink the stored fraction;
+  - lazy lists restore the exact item (index + offset) when the stored position came from a lazy list of the same layout, and fall back to the fraction when it came from another layout (e.g. the Main screen landscape column); a pixel offset is never used between layouts, because the portrait page is much taller than the landscape one (the old value clamped to the very bottom);
+  - `active` flag lets a page disable one scroll state while another layout owns the memory (MainScreen: the portrait `LazyColumn` is inactive in landscape).
+- Wired up: `MainScreen` (portrait `LazyColumn` <-> landscape scrolling `Column`), `MixShowsScreen` (portrait grouped list <-> landscape two-column list), `AboutScreen`, `GuestDjScreen`, `PrivacyPolicyScreen`, `ListenersScreen`, `RegistrationScreen` and all admin sections (`AdminScreen` users / live / IP / covers / proposals / cover finder, battles, chat, comments, geo, guest DJ, guest detail, listeners, mail, schedule, tracks).
+- Verified on the emulator (portrait 768x1024 <-> landscape 1024x768): Main scrolled to "Track Battle" stays there after rotating back; MixShows scrolled to "Sunday" returns to "Sunday"; the About page stays on the same block in both orientations.
+- `compileDebugKotlin` (0 warnings), `assembleDebug`, `lintDebug` ("No issues found.").
+
+## [3.20] - 2026-12-17
+
+### Fixed
+- **Removed the leftover drawer menu (`ModalNavigationDrawer`) from `AppScaffold`** (`MainActivity.kt`): it was the menu that "dropped out" on its own after rotating to landscape (a half-screen list with Main ... About) while the real main menu is the overlay menu opened by the ☰ button.
+  - Cause: the drawer sheet is `fillMaxWidth(0.55f)`, so rotating changed its width; Material3's `AnchoredDraggableState` keeps the raw offset, which after the width change resolves to the nearest anchor = `Open`, so the closed drawer snapped open.
+  - The drawer was opened by no button at all (the ☰ has always opened `LRadioOverlayMenu`), so `ModalNavigationDrawer`, `drawerState`, the `BackHandler` for back-closing, the RTL/LTR `CompositionLocalProvider` wrappers, the `DrawerRowModel`/`DrawerRow` helpers and the unused `drawer_*` / `menu_overlay_base` colors (`res/values/colours.xml`) are gone; `AppScaffold` is now a plain `Scaffold` + `LRadioOverlayMenu`.
+  - Portrait is unchanged (the drawer never showed there); landscape now matches it - no extra menu, only the ☰ overlay menu.
+- Supersedes the 3.19 two-column landscape drawer layout.
+- Verified on the phone (SM-S711B) in landscape and portrait: no drawer on rotation, ☰ opens the overlay menu under the button and clear of the side navigation bar (header insets from 3.19); `compileDebugKotlin` (0 warnings), `assembleDebug`, `lintDebug` ("No issues found.").
+
+## [3.19] - 2026-12-17
+
+### Fixed
+- **Landscape: the main menu (drawer) and the menu button no longer collide with the phone's navigation buttons** (`MainActivity.kt`, `AppScaffold`):
+  - Header row: `statusBarsPadding()` replaced by `windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))` - in landscape the 48 dp side navigation bar (and a side display cutout) is now reserved, so the avatar and the ☰ menu button stay clear of it; the gradient/weather scene still extends behind the bars, portrait is unchanged (horizontal insets are 0 there).
+  - Drawer (`ModalNavigationDrawer` -> `drawerContent`): the items column is padded by `WindowInsets.systemBars.union(WindowInsets.displayCutout)` (status bar on top, right-side navigation bar + cutout in landscape, navigation bar at the bottom in portrait) instead of `statusBarsPadding() + navigationBarsPadding()`.
+  - **Landscape menu is now two-column**: a single column of 11-12 rows (10 sections + Sign In / My Playlists) does not fit the landscape height and was cut off at the bottom - the rows are split into two equal columns (32 dp rows, 4 dp vertical padding instead of 36 dp / 7 dp in landscape), so every entry is visible without scrolling. The columns are ordered so the menu still reads left-to-right (`Main ... Tracks` in the left column, `Chat ... Sign In` in the right). Portrait keeps the single column + divider exactly as before.
+  - Drawer rows are now rendered by one `DrawerRow` composable driven by a `DrawerRowModel` (screen + label/avatar) instead of three duplicated `NavigationDrawerItem` blocks.
+- Verification on the landscape emulator: drawer shows all 11 entries in two columns, the ☰ overlay menu stays under the button and inside the screen; `compileDebugKotlin`, `assembleDebug`, `compileReleaseKotlin` and `lintDebug` ("No issues found.") succeed.
+
+## [3.18] - 2026-12-17
+
+### Changed
+- **Android 17 (API 37) toolchain**: `compileSdk = 37`, `targetSdk = 37` (`app/build.gradle.kts`); the debug APK now reports `platformBuildVersionCode='37'`, `compileSdkVersion='37'`, `targetSdkVersion='37'` (`aapt2 dump badging`).
+- **AGP 9.5.3** (`com.android.application`) + **Gradle 9.6.1**: AGP 9.5 is the release line that supports compileSdk 37 (maximum API level 37, minimum Gradle 9.6.0, minimum JDK 17, default SDK Build Tools 36.0.0 - already installed). Wrapper files regenerated for 9.6.1 (`gradlew`, `gradlew.bat`, `gradle-wrapper.jar`, `gradle-wrapper.properties`).
+- **Built-in Kotlin (AGP 9)**: the `org.jetbrains.kotlin.android` plugin is removed from the root and app build files - AGP 9 compiles Kotlin itself (KGP 2.2.10, also pinned through the `org.jetbrains.kotlin.plugin.compose` 2.2.10 plugin declaration). `android.kotlinOptions { jvmTarget = "17" }` is replaced by `kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_17 } }`.
+- `gradle.properties`: removed `android.suppressUnsupportedCompileSdk=35` (AGP 9.5 supports API 37 natively); `org.gradle.java.home` colon escaped (`C\:/Users/AlexD/.jdks/ms-17.0.17`) and the comment updated (Gradle 9 needs JDK 17+ to run).
+
+### Fixed
+- `EditUserScreen.kt` (`buildCountryList`): the `Locale(String, String)` constructor is deprecated in API 37 - replaced with `Locale.Builder().setRegion(code).build()` (API 21+).
+- `MainActivity.kt`, `RadioService.kt`: `IntArray(n) { 0 }` / `FloatArray(n) { 0f }` -> `IntArray(n)` / `FloatArray(n)` (lint hint `UnnecessaryArrayInit`).
+- `AndroidManifest.xml`: the deep-link (`lradio.in/new/index.php`) intent filter now states `android:autoVerify="false"` explicitly (unchanged behaviour, silences lint `AppLinkWarning`).
+- `app/build.gradle.kts` lint config: `AutoboxingStateCreation` removed (no longer a known issue id in lint 9.5, it was reported as `UnknownIssueId`); the upgrade/style-only checks `AndroidGradlePluginVersion` and `UseKtx` added to the disabled list.
+- `compileDebugKotlin` (0 warnings), `assembleDebug`, `lintDebug`: `BUILD SUCCESSFUL`, lint report: "No issues found.".
+
+## [3.17] - 2026-12-17
+
+### Fixed
+- **Copyright footer now finishes the page flush with the bottom edge** (nothing is left under it when the page is scrolled to the very end):
+  - `ui/AppFooter.kt`: the strip artwork now covers the whole `20 dp + system navigation bar` area (`matchParentSize`), while the copyright text stays in the 20 dp above the navigation bar;
+  - `MainActivity.kt` (`AppScaffold`): after `bottomBar` was removed the `Scaffold` began reserving the bottom system inset itself, leaving a band of background under the footer — `contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal)` stops that;
+  - removed the bottom `contentPadding` / bottom padding that stayed **after** the footer: `MainScreen` (portrait `LazyColumn` + landscape column), `MixShowsScreen`, `MixShowDetailsScreen`, `PodcastScreen`, `StatsScreen`, `BattleScreen`, `TrackPageScreen`, `TrackSearchScreen`, `ChatScreen`, `MyPlaylistScreen`, `AboutScreen`, `GuestDjScreen`, `RegistrationScreen`, `RegisterUserScreen`, `EditUserScreen`, `PrivacyPolicyScreen`, `EpisodePlayerScreen` (unused `PaddingValues` imports removed as well).
+- `compileDebugKotlin`: BUILD SUCCESSFUL.
+
+## [3.16] - 2026-12-17
+
+### Changed
+- **Header weather scene: the sun moved slightly down and to the right** (`ui/WeatherHeaderBackground.kt`): `clear` `(0.91 w, 0.14 h)` → `(0.93 w, 0.23 h)`, `partly` `(0.90 w, 0.12 h)` → `(0.92 w, 0.21 h)`. Moon, clouds and the small weather-chip icon are unchanged.
+- **Copyright footer is no longer pinned to the screen bottom**: removed `bottomBar = { AppFooterBar() }` from the `AppScaffold` `Scaffold`, and `AppFooterBar()` is now the last element of the page content (`Main` portrait LazyColumn + landscape column, `MixShows` both layouts, `MixShowDetails`, `Podcast`, `Top 40`, `My Playlist`, `Track search`, `Track page`, `Battle`, `Chat`, `About`, `Guest DJ`, `Sign in`, `Register user`, `Edit user`, `Stats`, `Listeners`, `Privacy policy`, `Episode player`, and every admin section list). It is visible only when the page is scrolled to the very bottom; `navigationBarsPadding()` keeps the strip above the gesture/navigation bar.
+- `compileDebugKotlin`: BUILD SUCCESSFUL.
+
+## [3.15] - 2026-12-17
+
+### Fixed
+- **Header no longer goes under the status bar on Android 16 (edge-to-edge)** (`MainActivity.kt`, `AppScaffold` topBar): with `targetSdk 36` the theme opt-out (`windowOptOutEdgeToEdgeEnforcement`) is ignored and the app draws behind the transparent status bar. The custom top bar now applies `Modifier.statusBarsPadding()`: the red gradient and the weather scene extend behind the status bar, while the 56 dp of header content (logo, weather chip, avatar, menu button) start below it.
+- Drawer menu (`ModalNavigationDrawer`): `statusBarsPadding()` + `navigationBarsPadding()` on the items column, so the first/last entries stay clear of the system bars.
+- Global footer (`AppFooterBar`): `navigationBarsPadding()`, so the copyright strip is not covered by the gesture/navigation bar.
+- `PrivacyPolicyScreen`: the nested `Scaffold` / `TopAppBar` use zero insets (`WindowInsets(0, 0, 0, 0)`) — the outer scaffold already pads the top, so the status bar height is not applied twice.
+- Android 15 and below are unchanged: `WindowCompat.setDecorFitsSystemWindows(window, true)` keeps the content inside the system bars (Compose insets are 0 there).
+- `compileDebugKotlin`: BUILD SUCCESSFUL.
+
 ## [3.14] - 2026-12-16
 
 ### Cleanup (IDE / compiler warnings)

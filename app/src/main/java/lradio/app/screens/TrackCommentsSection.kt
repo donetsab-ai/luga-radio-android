@@ -137,8 +137,13 @@ fun TrackCommentsSection(
     }
 }
 
+private val COMMENT_TIME_FORMATTER: java.time.format.DateTimeFormatter =
+    java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm", Locale.US)
+
 private fun formatCommentTime(sec: Long): String {
     return runCatching {
-        SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.US).format(Date(sec * 1000L))
+        java.time.Instant.ofEpochSecond(sec)
+            .atZone(java.time.ZoneId.systemDefault())
+            .format(COMMENT_TIME_FORMATTER)
     }.getOrDefault("")
 }

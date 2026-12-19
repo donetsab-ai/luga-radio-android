@@ -1,3 +1,51 @@
+## Version 3.25 (2026-12-19)
+- Google Play policy fix — **"Unsafe Implementation of WebView SSL Error Handler"** (Play Console pointed at version code 14, class `lradio.app.ui.GoogleSignInDialogKt$GoogleSignInDialog$1$1$1$1$prepare$1`): the Google Sign-In WebView client called `sslHandler.proceed()` for every certificate error, i.e. silently accepted any bad certificate. `onReceivedSslError` now only queues the `SslErrorHandler` and shows a "Security certificate problem" dialog (host shown when known) with **Continue** (`proceed()`) / **Cancel** (`cancel()`); dismissing it cancels as well. Errors that arrive while the question is on screen get the same answer, and a host the user already accepted is not asked again (so the Google Identity Services script still loads on devices whose trust store rejects the lradio.in / Google chains). New `SslErrorPromptController` in `ui/GoogleSignInDialog.kt`; `@SuppressLint("WebViewClientOnReceivedSslError")` removed.
+- Verified on the phone (SM-S711B): tapping "Sign in with Google" shows the certificate prompt for `lradio.in`; **Continue** loads Google's script ("Choose your Google account to continue."), **Cancel** stops the load, no crash. In the compiled class `...$prepare$1` `onReceivedSslError` no longer calls `proceed()` at all; `compileDebugKotlin`, `assembleDebug`, `lintDebug` ("No issues found.").
+- Version bumped to 3.25 (`versionCode 15`, `versionName 1.2.3`).
+
+## Version 3.24 (2026-12-17)
+- Memory pass: RadioService artwork downscaled to 512 px + JPEG(88) `artworkData` instead of 1200 px + PNG(100) (bitmap 5.7 MB -> 1 MB, payload 1.5-2.5 MB -> 50-90 KB per cover), artwork cache 25 -> 12 entries, fallback logo bytes cached, temp bitmaps recycled.
+- Bounded LRU caches (`CoverRepository.memoryCache` 500, `BattleRepository.mediaCache` 512), capped SharedPreferences artwork-URL cache (300 entries), precompiled regexes in the track-name normalization helpers, cached date/time formatters, cached radial-gradient brushes in `AmbientBackdrop`.
+- Measured: idle PSS 236.0 -> 225.9 MB (Java 37.3 -> 33.3 MB, Native 54.6 -> 49.5 MB); streaming: Native 38.2 MB, no errors.
+
+## Version 3.23 (2026-12-17)
+- Removed the faint custom scrollbar strip (Main + Top 40 `LazyColumnScrollbar`).
+- Chat: copyright strip moved below the composer (pinned at the bottom, filling the navigation-bar area) so the input no longer overlaps the phone's navigation buttons.
+- Footer always ends at the bottom of the screen: `Spacer(weight(1f))` on Column+scroll pages, new `LazyFooterGap(listState)` item on LazyColumn pages; Edit User / Episode / Register User pages became scrollable. Verified on the phone (user page copyright at the bottom, chat composer above the footer).
+
+## Version 3.22 (2026-12-17)
+- `minSdk` 21 → 24 (Google Play requires SDK 24+ for automatic protection; the App Bundle with minSdk 21 was rejected). Verified in the debug APK (`minSdkVersion:'24'`) and in the release bundle manifest; `bundleRelease` builds `app-release.aab`.
+- Dead API < 23 network branches (`activeNetworkInfo`) removed from RadioService / MainScreen / MyPlaylistScreen / ChatScreen / MixShowsScreen / MixShowDetailsScreen / Top40Screen; lint: "No issues found.".
+
+## Version 3.21 (2026-12-17)
+- Scroll position is remembered across rotation: `ui/ScrollMemory.kt` (`ScrollMemory`, `rememberRememberedScrollState`, `rememberRememberedLazyListState`) stores the position as a 0..1 fraction + first visible item and restores it on every orientation change; lazy lists restore the exact item when the layout is the same and use the fraction when the layout changed (Main: portrait LazyColumn <-> landscape column). Only real user scrolls are recorded.
+- Wired into Main, MixShows, About, Guest DJ, Privacy Policy, Listeners, Registration and all admin sections. Verified on the emulator in both orientations.
+
+## Version 3.20 (2026-12-17)
+- Removed the leftover `ModalNavigationDrawer` (the half-screen list that popped open after rotating to landscape — Material3 re-anchored the 55%-width sheet as "Open" when its width changed). The main menu is the ☰ overlay menu only; unused drawer colors removed from `colours.xml`. Portrait unchanged, landscape is now identical in behaviour.
+- Verified on the phone in both orientations; `compileDebugKotlin` (0 warnings), `assembleDebug`, `lintDebug`: "No issues found.".
+
+## Version 3.19 (2026-12-17)
+- Landscape fixes for the main menu: the header row reserves the side navigation bar / display cutout (`systemBars.union(displayCutout)` top+horizontal), so the avatar and the ☰ button are no longer under the phone's navigation buttons; the drawer column is padded by the same insets (top status bar, right-side nav bar in landscape, bottom nav bar in portrait).
+- Drawer in landscape is laid out in two columns (compact 32 dp rows) so all 11-12 entries fit the landscape height instead of being cut off at the bottom; the rows read left-to-right (Main…Tracks | Chat…Sign In). Portrait is unchanged.
+
+## Version 3.18 (2026-12-17)
+- Android 17 toolchain: `compileSdk = 37`, `targetSdk = 37` (APK reports `compileSdkVersion='37'`, `targetSdkVersion='37'`), AGP 9.5.3 + Gradle 9.6.1 (wrapper regenerated), built-in Kotlin (KGP 2.2.10 through the Compose Compiler plugin; `org.jetbrains.kotlin.android` removed, `kotlinOptions` → `kotlin.compilerOptions`).
+- `gradle.properties`: dropped `android.suppressUnsupportedCompileSdk`, escaped the JDK path (`C\:/...`); Gradle 9 requires JDK 17+ (`JAVA_HOME`/`org.gradle.java.home`).
+- API 37 / lint 9.5 clean-up: `Locale.Builder` instead of the deprecated `Locale(String, String)`, `IntArray(n)`/`FloatArray(n)` without init lambdas, `android:autoVerify="false"` on the deep-link filter, lint disable list updated (`AndroidGradlePluginVersion`, `UseKtx`, `AutoboxingStateCreation` removed); lint: "No issues found.".
+
+## Version 3.17 (2026-12-17)
+- Copyright footer now ends the page flush with the bottom edge: the strip artwork covers the 20 dp + navigation-bar area (text stays above the nav bar), `Scaffold.contentWindowInsets` no longer reserves the bottom inset, and all bottom paddings/`contentPadding` that came after the footer were removed on every screen, so nothing is left under it when scrolled to the end.
+
+## Version 3.16 (2026-12-17)
+- Header weather scene: the day sun shifted slightly down/right (`clear` 0.91/0.14 → 0.93/0.23, `partly` 0.90/0.12 → 0.92/0.21 of header width/height); moon, clouds and the weather chip stay as they were.
+- Copyright footer unpinned from `Scaffold.bottomBar` and moved to the end of the page content on all screens (Main, MixShows, MixShowDetails, Podcast, Top 40, My Playlist, Track search/page, Battle, Chat, About, Guest DJ, Sign In/Register/Edit user, Stats, Listeners, Admin sections, Privacy Policy, Episode player) — it shows only when scrolled to the very bottom and stays above the navigation bar.
+
+## Version 3.15 (2026-12-17)
+- Top bar inset for Android 16 edge-to-edge (targetSdk 36 ignores the theme opt-out): `Modifier.statusBarsPadding()` on the header, so the gradient/weather scene go behind the status bar and the logo, weather chip, avatar and menu button sit below it (56 dp of content are kept).
+- Same insets added to the drawer items column (`statusBarsPadding` + `navigationBarsPadding`), the global footer (`navigationBarsPadding`) and the nested Privacy Policy scaffold/TopAppBar (zero insets, no double status-bar padding).
+- Android 15 and lower keep the previous look (`setDecorFitsSystemWindows(window, true)`); `compileDebugKotlin` succeeds.
+
 ## Version 3.14 (2026-12-16)
 - Project-wide cleanup: 8 unused imports, ~30 unused functions/constants/parameters and 5 dead files removed (HomeStatusBar, PlaceholderScreen, LRadioPopupMenu, CoverProposeRepository, util/SimpleHttp); compiler 0 warnings, Lint "No issues found.".
 - Version bumped to 3.14 (`versionCode 38`, `versionName 1.0.37`).

@@ -332,7 +332,7 @@ private fun DrawScope.drawWeatherScene(
         "clear" -> {
             if (scene.isDay) {
                 drawSun(
-                    center = Offset(w * 0.91f, h * 0.14f),
+                    center = Offset(w * 0.93f, h * 0.23f),
                     radius = h * 0.27f,
                     alpha = v,
                     rayAngleRad = spin * WX_TWO_PI,
@@ -358,7 +358,7 @@ private fun DrawScope.drawWeatherScene(
             val shiftSlow = (driftSlow - 0.5f) * w * 0.06f
             if (scene.isDay) {
                 drawSun(
-                    center = Offset(w * 0.90f, h * 0.12f),
+                    center = Offset(w * 0.92f, h * 0.21f),
                     radius = h * 0.24f,
                     alpha = v,
                     rayAngleRad = spin * WX_TWO_PI,

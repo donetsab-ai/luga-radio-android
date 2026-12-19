@@ -1,6 +1,9 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // Kotlin compilation is built into AGP 9 (`org.jetbrains.kotlin.android` is no longer applied);
+    // only the Compose Compiler Gradle plugin is added on top.
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -10,6 +13,8 @@ android {
     buildTypes {
         getByName("debug") {
             isJniDebuggable = false
+            // x86_64 ABI lets the debug APK run on emulators (Android Automotive OS / Android Auto AVDs).
+            ndk { abiFilters += "x86_64" }
         }
         getByName("release") {
             isJniDebuggable = false
@@ -22,16 +27,20 @@ packaging {
         }
     }
 namespace = "lradio.app"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "lradio.app"
-        minSdk = 21
-        targetSdk = 35
+        // Google Play requires minSdk 24+ for its automatic protection (Play Console rejects an
+        // App Bundle with minSdk 21: "SDK 24 or later is required").
+        minSdk = 24
+        targetSdk = 37
         // Bump for Play Console uploads
         // Bump for Play Console upload
-        versionCode = 38
-        versionName = "1.0.37"
+        // 15: safe WebView SSL error handler (Play rejected version code 14)
+        versionCode = 15
+        versionName = "1.2.3"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
             abiFilters += setOf("arm64-v8a", "armeabi-v7a")
@@ -39,9 +48,15 @@ namespace = "lradio.app"
     }
 
     lint {
-        // Dependency-upgrade nags (newer library/target versions, ChromeOS x86 ABI, autoboxing
-        // style hints) are not code problems - keep the report focused on real issues.
-        disable += setOf("GradleDependency", "OldTargetApi", "ChromeOsAbiSupport", "AutoboxingStateCreation")
+        // Dependency-upgrade nags (newer library/target/Gradle versions, ChromeOS x86 ABI) and
+        // KTX style suggestions are not code problems - keep the report focused on real issues.
+        disable += setOf(
+            "GradleDependency",
+            "OldTargetApi",
+            "AndroidGradlePluginVersion",
+            "ChromeOsAbiSupport",
+            "UseKtx",
+        )
     }
 
     buildFeatures {
@@ -59,10 +74,6 @@ namespace = "lradio.app"
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -70,8 +81,12 @@ namespace = "lradio.app"
     }
 }
 
+// AGP 9 built-in Kotlin: `android.kotlinOptions {}` is gone, compiler options live here.
 kotlin {
     jvmToolchain(17)
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+    }
 }
 
 dependencies {
@@ -104,4 +119,9 @@ dependencies {
     // Avatar selection/cropping is implemented via standard Android intents (no extra deps)
 
     debugImplementation("androidx.compose.ui:ui-tooling")
+
+    // Instrumented checks for the Android Auto media library (MediaBrowser <-> RadioService).
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.media3:media3-session:1.4.1")
 }

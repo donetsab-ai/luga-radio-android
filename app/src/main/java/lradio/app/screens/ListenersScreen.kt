@@ -4,7 +4,6 @@ import android.graphics.Paint
 import android.util.Base64
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +29,9 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 private const val STEP_SECONDS = 300L // 5 мин
 
 private data class Bucket(
@@ -345,7 +347,7 @@ fun ListenersScreen(onBack: () -> Unit) {
     val c128 = Color(0xFFFF4FA3)
     val channelColors = remember { mapOf("192" to c192, "128" to c128) }
 
-    val scroll = rememberScrollState()
+    val scroll = rememberRememberedScrollState(rememberScrollMemory("page.listeners"))
 
     Column(
         modifier = Modifier
@@ -439,6 +441,11 @@ fun ListenersScreen(onBack: () -> Unit) {
         }
 
         Spacer(Modifier.height(14.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 

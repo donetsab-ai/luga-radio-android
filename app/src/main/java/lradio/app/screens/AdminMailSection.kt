@@ -45,6 +45,9 @@ import kotlinx.coroutines.launch
 import lradio.app.network.AdminApi
 import org.json.JSONArray
 import org.json.JSONObject
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 
 private val MAILER_EMOJIS = listOf(
     "\uD83C\uDFB5", "\uD83C\uDFB6", "\uD83C\uDFA7", "\uD83D\uDCFB", "\u2764\uFE0F", "\uD83D\uDD25",
@@ -218,7 +221,7 @@ internal fun AdminMailSection(token: String) {
             busy = false
         }
     }
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.mail")))) {
         AdminPanel("E-mail broadcast") {
             if (loading) AdminLoaderText("Loading recipients\u2026")
             AdminStatusText(status)
@@ -421,6 +424,11 @@ internal fun AdminMailSection(token: String) {
             AdminFootnote("Images are uploaded to the server and inserted as absolute links, so they show in any mail client. Emoji are inserted as text.")
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 

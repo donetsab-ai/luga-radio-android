@@ -12,7 +12,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.net.Uri
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
@@ -150,6 +149,18 @@ class RadioService : MediaLibraryService() {
         private const val EXTRA_DOWNLOAD_STATUS = "android.media.extra.DOWNLOAD_STATUS"
         private const val DOWNLOAD_STATUS_NOT_DOWNLOADED = 0L
         private const val DOWNLOAD_STATUS_DOWNLOADED = 2L
+
+        // Artwork kept in memory (notification / lock screen / Android Auto) never needs more than
+        // this: the 1200x1200 iTunes cover was 5.7 MB as a Bitmap and 1.5-2.5 MB as PNG bytes.
+        private const val ARTWORK_MAX_PX = 512
+        // 512 px JPEG covers are ~50-90 KB, so a dozen of them is well under 1 MB.
+        private const val ARTWORK_CACHE_ENTRIES = 12
+
+        // Precompiled: the track-name normalization runs on every 15 s poll and metadata update.
+        val MP3_EXT_ICASE_REGEX = Regex("""\.mp3$""", RegexOption.IGNORE_CASE)
+        val BRACKETS_REGEX = Regex("""[\[\]()]""")
+        val NON_ALNUM_REGEX = Regex("""[^\p{L}\p{N}]+""")
+        val SPACES_REGEX = Regex("""\s+""")
     }
 
     private lateinit var player: ExoPlayer
@@ -160,7 +171,7 @@ class RadioService : MediaLibraryService() {
     private val onDemandArtworkCache: LinkedHashMap<String, ByteArray> =
         object : LinkedHashMap<String, ByteArray>(32, 0.75f, true) {
             override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ByteArray>?): Boolean {
-                return size > 25
+                return size > ARTWORK_CACHE_ENTRIES
             }
         }
 
@@ -193,7 +204,11 @@ class RadioService : MediaLibraryService() {
         val cached = getCachedArtworkBytes(artUrl)
         val bytes = cached ?: withContext(Dispatchers.IO) {
             val bmp = downloadBitmap(artUrl) ?: return@withContext null
-            bitmapToPngBytes(bmp)
+            try {
+                bitmapToArtworkBytes(bmp)
+            } finally {
+                bmp.recycle()
+            }
         } ?: return
 
         if (cached == null) putCachedArtworkBytes(artUrl, bytes)
@@ -309,10 +324,14 @@ class RadioService : MediaLibraryService() {
     // Fallback artwork when we can't find/โหลด cover for a track
     private val fallbackArtworkBitmap: Bitmap by lazy {
         // Station logo as default (must be non-null and visible in notification).
-        BitmapFactory.decodeResource(resources, R.drawable.lugaradio_artwork)
+        val bmp = BitmapFactory.decodeResource(resources, R.drawable.lugaradio_artwork)
             ?: loadDrawableAsBitmap(R.drawable.lugaradio_artwork)
             ?: Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
+        scaleArtwork(bmp, ARTWORK_MAX_PX)
     }
+
+    // The logo bytes are needed on every "no cover" metadata update - encode them once.
+    private val fallbackArtworkBytes: ByteArray? by lazy { bitmapToArtworkBytes(fallbackArtworkBitmap) }
 
     private fun loadDrawableAsBitmap(drawableRes: Int): Bitmap? {
         return try {
@@ -341,7 +360,7 @@ class RadioService : MediaLibraryService() {
     private var trackReceiver: BroadcastReceiver? = null
     private var eqEnabled: Boolean = true
     // 6 virtual bands stored in millibels [-1500..1500] (mapped to device band range)
-    private var eqLevelsMb: IntArray = IntArray(10) { 0 }
+    private var eqLevelsMb: IntArray = IntArray(10)
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -859,10 +878,6 @@ class RadioService : MediaLibraryService() {
     private fun isOnlineForAuto(): Boolean {
         return try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-                @Suppress("DEPRECATION")
-                return cm.activeNetworkInfo?.isConnected == true
-            }
             val network = cm.activeNetwork ?: return false
             val caps = cm.getNetworkCapabilities(network) ?: return false
             caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -902,7 +917,7 @@ class RadioService : MediaLibraryService() {
         val repo = if (isMixShows) autoMixShowsRepo else autoBaseRepo
         val meta = runCatching { repo.getMetaFor(name) }.getOrNull()
         val raw0 = meta?.rawTitle?.trim().takeIf { !it.isNullOrBlank() } ?: name
-        val raw = raw0.replace(Regex("""\.mp3$""", RegexOption.IGNORE_CASE), "")
+        val raw = raw0.replace(MP3_EXT_ICASE_REGEX, "")
         val style = if (isMixShows) "mixshow" else meta?.style?.trim().orEmpty().ifBlank { track.style?.trim().orEmpty().ifBlank { "trance" } }
         val remotePlayUri = buildAutoPlaylistTrackUri(isMixShows, style, raw) ?: return null
         val offlineUri = loadOfflineTrackUriFromCache(track.externalId.trim())
@@ -1079,12 +1094,12 @@ class RadioService : MediaLibraryService() {
 
     private fun normalizePlaylistTrackNameForCompare(name: String): String {
         return name.trim()
-            .replace(Regex("""\.mp3$""", RegexOption.IGNORE_CASE), "")
+            .replace(MP3_EXT_ICASE_REGEX, "")
             .replace("–", "-")
             .replace("—", "-")
-            .replace(Regex("""[\[\]()]"""), " ")
-            .replace(Regex("""[^\p{L}\p{N}]+"""), " ")
-            .replace(Regex("""\s+"""), " ")
+            .replace(BRACKETS_REGEX, " ")
+            .replace(NON_ALNUM_REGEX, " ")
+            .replace(SPACES_REGEX, " ")
             .lowercase()
             .trim()
     }
@@ -1149,7 +1164,7 @@ class RadioService : MediaLibraryService() {
         val p = getSharedPreferences(EQ_PREFS, Context.MODE_PRIVATE)
         eqEnabled = p.getBoolean(EQ_ENABLED, true)
         val raw = p.getString(EQ_LEVELS, null)
-        eqLevelsMb = parseIntArray(raw, 10) ?: IntArray(10) { 0 }
+        eqLevelsMb = parseIntArray(raw, 10) ?: IntArray(10)
     }
 
     private fun saveEqPrefs() {
@@ -1164,7 +1179,7 @@ class RadioService : MediaLibraryService() {
         if (raw.isNullOrBlank()) return null
         val parts = raw.split(",")
         if (parts.isEmpty()) return null
-        val arr = IntArray(size) { 0 }
+        val arr = IntArray(size)
         for (i in 0 until minOf(size, parts.size)) {
             arr[i] = parts[i].toIntOrNull() ?: 0
         }
@@ -1526,7 +1541,7 @@ private fun applyEqToDynamicsProcessing() {
     private fun normalizeKey(s: String): String =
         s.trim()
             .replace("\u00A0", " ")
-            .replace(Regex("""\s+"""), " ")
+            .replace(SPACES_REGEX, " ")
             .lowercase()
 
     private fun loadCachedNowPlaying() {
@@ -1736,7 +1751,7 @@ private fun shouldDisplayTrack(title: String): Boolean {
         // hasn't been downloaded yet — otherwise the card may stay on the logo forever.
         when {
             artwork != null && !artwork.isRecycled -> {
-                val bytes = bitmapToPngBytes(artwork)
+                val bytes = bitmapToArtworkBytes(artwork)
                 if (bytes != null) {
                     builder.setArtworkData(bytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                 }
@@ -1745,7 +1760,7 @@ private fun shouldDisplayTrack(title: String): Boolean {
                 builder.setArtworkUri(Uri.parse(liveArtworkUrl))
             }
             else -> {
-                val fbBytes = bitmapToPngBytes(fallbackArtworkBitmap)
+                val fbBytes = fallbackArtworkBytes
                 if (fbBytes != null) {
                     builder.setArtworkData(fbBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                 }
@@ -1764,14 +1779,36 @@ private fun shouldDisplayTrack(title: String): Boolean {
         }
     }
 
-    private fun bitmapToPngBytes(bitmap: Bitmap): ByteArray? {
+    /**
+     * Artwork payload for `MediaMetadata.artworkData` (notification / lock screen / Android Auto).
+     * Covers are photos: JPEG at quality 88 is 20-40x smaller than the PNG used before
+     * (1.5-2.5 MB per 1200 px cover), while the station logo keeps PNG for its transparency.
+     */
+    private fun bitmapToArtworkBytes(bitmap: Bitmap): ByteArray? {
         return try {
-            val out = ByteArrayOutputStream()
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            val asPng = bitmap.hasAlpha()
+            val out = ByteArrayOutputStream(64 * 1024)
+            bitmap.compress(
+                if (asPng) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG,
+                if (asPng) 100 else 88,
+                out
+            )
             out.toByteArray()
         } catch (_: Throwable) {
             null
         }
+    }
+
+    /** Downscales a decoded cover to at most [maxPx] on its longest side and frees the source. */
+    private fun scaleArtwork(src: Bitmap, maxPx: Int): Bitmap {
+        val maxSide = maxOf(src.width, src.height)
+        if (maxSide <= maxPx) return src
+        val scale = maxPx.toFloat() / maxSide
+        val w = (src.width * scale).toInt().coerceAtLeast(1)
+        val h = (src.height * scale).toInt().coerceAtLeast(1)
+        val scaled = Bitmap.createScaledBitmap(src, w, h, true)
+        if (scaled !== src) src.recycle()
+        return scaled
     }
 
     private fun downloadBitmap(urlStr: String): Bitmap? {
@@ -1782,7 +1819,8 @@ private fun shouldDisplayTrack(title: String): Boolean {
                 readTimeout = 6000
                 doInput = true
             }
-            conn.inputStream.use { BitmapFactory.decodeStream(it) }
+            val raw = conn.inputStream.use { BitmapFactory.decodeStream(it) } ?: return null
+            scaleArtwork(raw, ARTWORK_MAX_PX)
         } catch (_: Throwable) {
             null
         }

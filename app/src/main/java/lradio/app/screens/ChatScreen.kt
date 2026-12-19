@@ -57,12 +57,12 @@ import lradio.app.network.GifRepository
 import lradio.app.ui.SiteCard
 import lradio.app.ui.SiteSectionHeading
 import lradio.app.util.countryFlagEmoji
+import lradio.app.ui.AppFooterBar
 import java.util.Locale
 import java.text.SimpleDateFormat
 import java.util.Date
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.Build
 import androidx.compose.foundation.layout.Spacer
 
 /**
@@ -163,167 +163,171 @@ fun ChatScreen(
                 )
             )
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 12.dp, vertical = 10.dp)
-        ) {
-            // Site chat page: dark .content-card with the "LUGA RADIO COMMUNITY / Live Chat" heading.
-            SiteCard(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                SiteSectionHeading(
-                    eyebrow = "LUGA RADIO COMMUNITY",
-                    title = "Live Chat"
-                )
-
-                if (noInternet) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0xFFB00020))
-                            .padding(horizontal = 16.dp, vertical = 6.dp)
-                    ) {
-                        BasicText(
-                            text = "No internet Connection...",
-                            style = TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        )
-                    }
-                }
-
-                RefreshBar(isLoading = isLoading, colors = colors)
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .pullRefresh(pullRefreshState)
-                ) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize(),
-                        contentPadding = PaddingValues(bottom = 8.dp)
-                    ) {
-                        items(messages.size) { idx ->
-                            ChatRow(
-                                msg = messages[idx],
-                                colors = colors,
-                                onReplyUser = { author ->
-                                    replyTo = author
-                                    val newPrefix = "${author}, "
-                                    val current = input
-                                    val replaced = current.replaceFirst(Regex("^\\s*[^,]+,\\s+"), newPrefix)
-                                    input = when {
-                                        current.isBlank() -> newPrefix
-                                        replaced != current -> replaced
-                                        else -> newPrefix + current
-                                    }
-                                }
-                            )
-                        }
-                        item { Spacer(modifier = Modifier.height(8.dp)) }
-                    }
-
-                    PullRefreshIndicator(
-                        refreshing = isLoading,
-                        state = pullRefreshState,
-                        modifier = Modifier.align(Alignment.TopCenter)
+        Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
+            ) {
+                // Site chat page: dark .content-card with the "LUGA RADIO COMMUNITY / Live Chat" heading.
+                SiteCard(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                    SiteSectionHeading(
+                        eyebrow = "LUGA RADIO COMMUNITY",
+                        title = "Live Chat"
                     )
 
-                    if (errorText != null) {
-                        BasicText(
-                            text = errorText!!,
-                            modifier = Modifier
-                                .align(Alignment.TopCenter)
-                                .padding(8.dp),
-                            style = TextStyle(color = colors.errorText, fontSize = 13.sp)
-                        )
-                    }
-                }
-
-                // Site sign-in notice / composer inside the card.
-                if (session == null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp)
-                            .pointerInput(Unit) { detectTapGestures { onGoToSignIn() } }
-                    ) {
-                        val shape = RoundedCornerShape(10.dp)
-                        Column(
+                    if (noInternet) {
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(shape)
-                                .background(Color(41, 34, 35, 148))
-                                .border(1.dp, Color(255, 235, 222, 31), shape)
-                                .padding(horizontal = 16.dp, vertical = 14.dp)
+                                .background(Color(0xFFB00020))
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
                         ) {
                             BasicText(
-                                text = "Please log in or register to send a message.",
-                                style = TextStyle(color = Color(0xFFA3A8AA), fontSize = 13.sp, lineHeight = 16.sp)
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            BasicText(
-                                text = "Log in or register \u2192",
-                                style = TextStyle(color = Color(0xFFF97519), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                text = "No internet Connection...",
+                                style = TextStyle(color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             )
                         }
                     }
-                } else {
-                    Composer(
-                        sessionLoggedIn = true,
-                        colors = colors,
-                        text = input,
-                        showSmileys = showSmileys,
-                        onToggleSmileys = { showSmileys = !showSmileys },
-                        onTextChange = { v ->
-                            input = v
-                            if (v.isBlank()) replyTo = null
-                        },
-                        onSmiley = { token -> input += token },
-                        onSend = {
-                            val toSend = input.trim()
-                            val sendBody = replyTo?.let { rt ->
-                                val prefixPlain = "${rt}, "
-                                val rest = if (toSend.startsWith(prefixPlain)) toSend.removePrefix(prefixPlain) else toSend
-                                "<b>${rt}</b>, " + rest
-                            } ?: toSend
-                            if (toSend.isBlank() || isSending) {
-                                // do nothing
-                            } else {
-                                val local = ChatMessage(
-                                    id = (messages.firstOrNull()?.id ?: 0L) + 1L,
-                                    author = session.username,
-                                    timestamp = currentTimeString(),
-                                    rawMessage = sendBody
-                                )
 
-                                // Optimistic UI (newest at top)
-                                messages = listOf(local) + messages
-                                input = ""
-                                showSmileys = false
+                    RefreshBar(isLoading = isLoading, colors = colors)
 
-                                isSending = true
-                                scope.launch {
-                                    try {
-                                        withContext(Dispatchers.IO) {
-                                            repo.sendMessage(
-                                                user = session.username,
-                                                time = local.timestamp,
-                                                msg = sendBody
-                                            )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .pullRefresh(pullRefreshState)
+                    ) {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            items(messages.size) { idx ->
+                                ChatRow(
+                                    msg = messages[idx],
+                                    colors = colors,
+                                    onReplyUser = { author ->
+                                        replyTo = author
+                                        val newPrefix = "${author}, "
+                                        val current = input
+                                        val replaced = current.replaceFirst(Regex("^\\s*[^,]+,\\s+"), newPrefix)
+                                        input = when {
+                                            current.isBlank() -> newPrefix
+                                            replaced != current -> replaced
+                                            else -> newPrefix + current
                                         }
-                                        refresh(true)
-                                    } catch (t: Throwable) {
-                                        errorText = (t.message ?: "Failed to send")
-                                    } finally {
-                                        isSending = false
-                                        replyTo = null
+                                    }
+                                )
+                            }
+                        }
+
+                        PullRefreshIndicator(
+                            refreshing = isLoading,
+                            state = pullRefreshState,
+                            modifier = Modifier.align(Alignment.TopCenter)
+                        )
+
+                        if (errorText != null) {
+                            BasicText(
+                                text = errorText!!,
+                                modifier = Modifier
+                                    .align(Alignment.TopCenter)
+                                    .padding(8.dp),
+                                style = TextStyle(color = colors.errorText, fontSize = 13.sp)
+                            )
+                        }
+                    }
+
+                    // Site sign-in notice / composer inside the card.
+                    if (session == null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 14.dp)
+                                .pointerInput(Unit) { detectTapGestures { onGoToSignIn() } }
+                        ) {
+                            val shape = RoundedCornerShape(10.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(shape)
+                                    .background(Color(41, 34, 35, 148))
+                                    .border(1.dp, Color(255, 235, 222, 31), shape)
+                                    .padding(horizontal = 16.dp, vertical = 14.dp)
+                            ) {
+                                BasicText(
+                                    text = "Please log in or register to send a message.",
+                                    style = TextStyle(color = Color(0xFFA3A8AA), fontSize = 13.sp, lineHeight = 16.sp)
+                                )
+                                Spacer(Modifier.height(8.dp))
+                                BasicText(
+                                    text = "Log in or register \u2192",
+                                    style = TextStyle(color = Color(0xFFF97519), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                )
+                            }
+                        }
+                    } else {
+                        Composer(
+                            sessionLoggedIn = true,
+                            colors = colors,
+                            text = input,
+                            showSmileys = showSmileys,
+                            onToggleSmileys = { showSmileys = !showSmileys },
+                            onTextChange = { v ->
+                                input = v
+                                if (v.isBlank()) replyTo = null
+                            },
+                            onSmiley = { token -> input += token },
+                            onSend = {
+                                val toSend = input.trim()
+                                val sendBody = replyTo?.let { rt ->
+                                    val prefixPlain = "${rt}, "
+                                    val rest = if (toSend.startsWith(prefixPlain)) toSend.removePrefix(prefixPlain) else toSend
+                                    "<b>${rt}</b>, " + rest
+                                } ?: toSend
+                                if (toSend.isBlank() || isSending) {
+                                    // do nothing
+                                } else {
+                                    val local = ChatMessage(
+                                        id = (messages.firstOrNull()?.id ?: 0L) + 1L,
+                                        author = session.username,
+                                        timestamp = currentTimeString(),
+                                        rawMessage = sendBody
+                                    )
+
+                                    // Optimistic UI (newest at top)
+                                    messages = listOf(local) + messages
+                                    input = ""
+                                    showSmileys = false
+
+                                    isSending = true
+                                    scope.launch {
+                                        try {
+                                            withContext(Dispatchers.IO) {
+                                                repo.sendMessage(
+                                                    user = session.username,
+                                                    time = local.timestamp,
+                                                    msg = sendBody
+                                                )
+                                            }
+                                            refresh(true)
+                                        } catch (t: Throwable) {
+                                            errorText = (t.message ?: "Failed to send")
+                                        } finally {
+                                            isSending = false
+                                            replyTo = null
+                                        }
                                     }
                                 }
                             }
-                        }
-                    )
+                        )
+                    }
                 }
             }
+            // Copyright strip: pinned at the bottom of the chat page, under the composer.
+            // AppFooterBar paints its own background over the system navigation bar, so the
+            // composer never runs under the phone navigation buttons.
+            AppFooterBar()
         }
     }
 }
@@ -1036,9 +1040,10 @@ private fun WrapLayout(
     }
 }
 
+private val CHAT_TIME_FORMAT = java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss", Locale.US)
+
 private fun currentTimeString(): String {
-    val fmt = SimpleDateFormat("HH:mm:ss", Locale.US)
-    return fmt.format(Date())
+    return java.time.LocalTime.now().format(CHAT_TIME_FORMAT)
 }
 
 private val CHAT_EMOJIS: List<String> = listOf(
@@ -1195,13 +1200,8 @@ private fun GifPanel(colors: ChatUiColors, onPick: (String) -> Unit) {
 
 private fun isOnline(context: android.content.Context): Boolean {
     val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        val network = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
-        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-    } else {
-        @Suppress("DEPRECATION")
-        cm.activeNetworkInfo?.isConnected == true
-    }
+    val network = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(network) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }

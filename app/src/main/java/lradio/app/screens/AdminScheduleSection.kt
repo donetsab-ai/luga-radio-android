@@ -43,6 +43,9 @@ import kotlinx.coroutines.launch
 import lradio.app.network.AdminApi
 import org.json.JSONArray
 import org.json.JSONObject
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 
 internal val ADMIN_DAY_NAMES = listOf(
     "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"
@@ -77,7 +80,7 @@ internal fun AdminScheduleSection(token: String) {
         loading = false
     }
 
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.schedule")))) {
         AdminPanel("Air Schedule") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
@@ -140,6 +143,11 @@ internal fun AdminScheduleSection(token: String) {
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }
 

@@ -29,6 +29,9 @@ import kotlinx.coroutines.launch
 import lradio.app.network.AdminApi
 import lradio.app.network.SiteApi
 import org.json.JSONObject
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedScrollState
 
 /**
  * Admin track base (site renderAdminTracks): search + status filter, sortable columns,
@@ -97,7 +100,7 @@ internal fun AdminTracksSection(token: String) {
         }
         offset = 0
     }
-    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.tracks")))) {
         AdminPanel("Track base") {
             if (loading) AdminLoaderText()
             AdminStatusText(status)
@@ -201,5 +204,10 @@ internal fun AdminTracksSection(token: String) {
             }
         }
         Spacer(Modifier.height(10.dp))
+
+        // Fill the remaining height so the footer stays at the bottom of short pages.
+        Spacer(Modifier.weight(1f))
+        // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
     }
 }

@@ -3,7 +3,6 @@ package lradio.app.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,7 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.launch
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
-import android.os.Build
 import android.content.res.Configuration
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.border
@@ -57,6 +55,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import lradio.app.network.TrackBaseRepository
+import lradio.app.ui.AppFooterBar
+import lradio.app.ui.LazyFooterGap
+import lradio.app.ui.rememberScrollMemory
+import lradio.app.ui.rememberRememberedLazyListState
 
 @Composable
 fun MixShowsScreen(onSelect: (MixShowDetailsModel) -> Unit) {
@@ -190,15 +192,20 @@ fun MixShowsScreen(onSelect: (MixShowDetailsModel) -> Unit) {
         val configuration = LocalConfiguration.current
         val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
+        // Landscape (7 days in 2 columns) and portrait (grouped by day) are two different lazy
+        // lists, so the list state is not shared - the position lives in this memory instead.
+        val scrollMemory = rememberScrollMemory("screen.mixshows")
+
         if (isLandscape) {
             val leftDays = listOf("Monday", "Tuesday", "Wednesday", "Thursday")
             val rightDays = listOf("Friday", "Saturday", "Sunday")
             val rowCount = maxOf(leftDays.size, rightDays.size)
 
             // One shared scroll for the whole page (instead of separate scrolling per column).
+            val listState = rememberRememberedLazyListState(scrollMemory)
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                state = listState,
+                modifier = Modifier.fillMaxSize()
             ) {
                 items(rowCount) { idx ->
                     Row(modifier = Modifier.fillMaxWidth()) {
@@ -232,12 +239,17 @@ fun MixShowsScreen(onSelect: (MixShowDetailsModel) -> Unit) {
                     }
                 }
 
-                item { Spacer(modifier = Modifier.height(12.dp)) }
+                item { LazyFooterGap(listState) }
+                item {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    AppFooterBar()
+                }
             }
         } else {
+            val listState = rememberRememberedLazyListState(scrollMemory)
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp)
+                state = listState,
+                modifier = Modifier.fillMaxSize()
             ) {
                 grouped.forEach { (day, list) ->
                     item(key = "hdr_$day") { DayHeader(day = day, isToday = (day == todayName)) }
@@ -250,9 +262,11 @@ fun MixShowsScreen(onSelect: (MixShowDetailsModel) -> Unit) {
                     }
                 }
 
+                item { LazyFooterGap(listState) }
                 item {
                     Spacer(modifier = Modifier.height(12.dp))
-                    // Footer вынесен в общий Scaffold.bottomBar
+                    // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+                    AppFooterBar()
                 }
             }
         }
@@ -261,15 +275,10 @@ fun MixShowsScreen(onSelect: (MixShowDetailsModel) -> Unit) {
 
 private fun isOnline(context: android.content.Context): Boolean {
     val cm = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-        val network = cm.activeNetwork ?: return false
-        val caps = cm.getNetworkCapabilities(network) ?: return false
-        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-    } else {
-        @Suppress("DEPRECATION")
-        cm.activeNetworkInfo?.isConnected == true
-    }
+    val network = cm.activeNetwork ?: return false
+    val caps = cm.getNetworkCapabilities(network) ?: return false
+    return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
 }
 
 private data class DisplayEntry(
