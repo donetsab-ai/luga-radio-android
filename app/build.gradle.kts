@@ -18,6 +18,27 @@ android {
         }
         getByName("release") {
             isJniDebuggable = false
+            // Google Play "DEX optimisation" was reported as "Low" (0% obfuscation, no R8
+            // metadata, 55.7 MB uncompressed DEX): the release build shipped unminified code with
+            // every unused material-icons-extended / media3 class included. R8 code shrinking +
+            // obfuscation and resource shrinking are therefore on for release; the reflection /
+            // WebView JavaScript bridge keep rules live in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            // Play Console warning for version code 16: "Этот объект (App Bundle) содержит нативный
+            // код. Рекомендуем загрузить файл с отладочными символами..." - the only native library
+            // is libandroidx.graphics.path.so (androidx.graphics:graphics-path:1.0.1, pulled in by
+            // Compose) and Google ships it already stripped, so AGP reports "the native debug
+            // metadata has already been stripped" and no BUNDLE-METADATA/debugsymbols entry is
+            // produced. FULL is kept for future/own native code (it costs nothing here); the Play
+            // message itself is advisory and does not block the release. See CHANGELOG 3.26 note.
+            ndk {
+                debugSymbolLevel = "FULL"
+            }
         }
     }
 
@@ -28,6 +49,10 @@ packaging {
     }
 namespace = "lradio.app"
     compileSdk = 37
+    // NDK r29 (29.0.14206865) is the complete install on this machine; the AGP default pointed at a
+    // half-installed 25.1.8937393 ("Unable to strip library ... missing strip tool for ABI").
+    // The NDK toolchain is only used to strip the prebuilt libandroidx.graphics.path.so.
+    ndkVersion = "29.0.14206865"
 
     defaultConfig {
         applicationId = "lradio.app"
@@ -38,8 +63,10 @@ namespace = "lradio.app"
         // Bump for Play Console uploads
         // Bump for Play Console upload
         // 15: safe WebView SSL error handler (Play rejected version code 14)
-        versionCode = 15
-        versionName = "1.2.3"
+        // 16: R8 (minify + obfuscate + shrink resources) for the release bundle + App Links
+        //     domain verification (autoVerify + /.well-known/assetlinks.json)
+        versionCode = 16
+        versionName = "1.2.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

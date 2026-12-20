@@ -1,0 +1,26 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "lradio.app",
+      "sha256_cert_fingerprints": [
+        "A3:34:32:B6:04:07:74:D7:0F:1A:86:17:44:E5:AB:56:51:DD:81:74:04:12:D7:8B:97:6D:1F:40:08:EC:84:DC"
+      ]
+    }
+  },
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "lradio.app",
+      "sha256_cert_fingerprints": [
+        "99:AB:DA:EE:02:DC:03:27:BA:4A:83:7B:4F:62:32:B5:EE:57:25:B7:25:ED:9C:78:96:FF:60:25:E0:CF:5B:0D"
+      ]
+    }
+  }
+]

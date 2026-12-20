@@ -1,0 +1,16 @@
+# https://lradio.in/.well-known/assetlinks.json
+#
+# Google Play checks the App Links / Digital Asset Links file at this exact URL and requires the
+# response to be served with Content-Type: application/json (see Play Console -> "Право
+# собственности на домен не подтверждено" -> "Проверка настроек подтверждения типа контента JSON").
+#
+# 1. The site root rewrite (everything -> index.php) must not swallow this file.
+<IfModule mod_rewrite.c>
+    RewriteEngine Off
+</IfModule>
+
+# 2. Always send it as JSON, whatever the host's default mime map says.
+<IfModule mod_mime.c>
+    AddType application/json .json
+    ForceType application/json
+</IfModule>

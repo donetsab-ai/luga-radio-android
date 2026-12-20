@@ -45,8 +45,11 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- autoVerify="true": Play Console verifies https://lradio.in/.well-known/assetlinks.json
+                 (Content-Type: application/json) against the app signing certificate, otherwise the
+                 linked web links open the browser / chooser instead of the app. -->
             <intent-filter
-                android:autoVerify="false">
+                android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
