@@ -14,6 +14,7 @@ import android.graphics.Canvas
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
@@ -139,6 +140,8 @@ class RadioService : MediaLibraryService() {
         private const val MAIN_CACHE_PREFS = "main_screen_cache"
         private const val KEY_NOW_KEY = "now_key"
         private const val KEY_NOW_ART_URL = "now_art_url"
+        // Last played media id: restored by onPlaybackResumption (media resumption / Auto reconnect).
+        private const val KEY_LAST_MEDIA_ID = "last_media_id"
 
         private const val MEDIA_ID_PLAYLISTS_ROOT = "playlists_root"
         private const val MEDIA_ID_PLAYLIST_PREFIX = "playlist::"
@@ -399,13 +402,63 @@ class RadioService : MediaLibraryService() {
                 params: MediaLibraryService.LibraryParams?
             ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
                 return futureLibraryResultList(params) {
-                    when {
+                    val all = when {
                         parentId == "root" -> buildRootChildren()
                         parentId == MEDIA_ID_PLAYLISTS_ROOT -> buildPlaylistBrowseItems()
                         parentId.startsWith(MEDIA_ID_PLAYLIST_PREFIX) -> buildPlaylistChildItems(parentId.removePrefix(MEDIA_ID_PLAYLIST_PREFIX))
                         else -> emptyList()
                     }
+                    // Android Auto asks for one page at a time (page 0 when everything fits).
+                    pageOf(all, page, pageSize)
                 }
+            }
+
+            override fun onSearch(
+                session: MediaLibraryService.MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                query: String,
+                params: MediaLibraryService.LibraryParams?
+            ): ListenableFuture<LibraryResult<Void>> {
+                // Car UI search box / assistant: run the search and notify the number of results,
+                // the browsable items are then requested through onGetSearchResult().
+                val future = SettableFuture.create<LibraryResult<Void>>()
+                serviceScope.launch {
+                    try {
+                        val results = searchLibrary(query)
+                        session.notifySearchResultChanged(browser, query, results.size, params)
+                        future.set(LibraryResult.ofVoid(params))
+                    } catch (_: Throwable) {
+                        future.set(LibraryResult.ofVoid(params))
+                    }
+                }
+                return future
+            }
+
+            override fun onGetSearchResult(
+                session: MediaLibraryService.MediaLibrarySession,
+                browser: MediaSession.ControllerInfo,
+                query: String,
+                page: Int,
+                pageSize: Int,
+                params: MediaLibraryService.LibraryParams?
+            ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> {
+                return futureLibraryResultList(params) { pageOf(searchLibrary(query), page, pageSize) }
+            }
+
+            override fun onPlaybackResumption(
+                mediaSession: MediaSession,
+                controller: MediaSession.ControllerInfo
+            ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+                // Android media resumption (and Android Auto after a reconnect / reboot) asks for the
+                // queue to restore; without this the playback stays empty and Play reports
+                // "App doesn't perform as expected".
+                val future = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+                serviceScope.launch {
+                    val items = try { resolveResumptionQueue() } catch (_: Throwable) { emptyList() }
+                    val queue = items.ifEmpty { streamLibraryItems.take(1) }
+                    future.set(MediaSession.MediaItemsWithStartPosition(queue, 0, C.TIME_UNSET))
+                }
+                return future
             }
 
             override fun onGetItem(
@@ -431,7 +484,11 @@ class RadioService : MediaLibraryService() {
                             if (mapped.isNotEmpty()) {
                                 resolved += mapped
                             } else if (!isActionOnly) {
-                                resolved += requested
+                                // Unknown id, or a voice "play <query>" request: Media3 delivers
+                                // playFromSearch() as a MediaItem with an empty mediaId and only a
+                                // search query (no URI). An item without a URI plays nothing, so fall
+                                // back to the matching live stream.
+                                resolved += resolveFallbackMediaItems(requested)
                             }
                         }
                         future.set(resolved)
@@ -581,6 +638,8 @@ class RadioService : MediaLibraryService() {
         // Reset artwork cache when switching between Live stream and Podcast/Mixshows
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // Remember what is playing so media resumption / Android Auto reconnect can restore it.
+                mediaItem?.mediaId?.takeIf { it.isNotBlank() }?.let { saveLastPlayedMediaId(it) }
                 // Clear cached artwork when switching items to avoid "sticking" covers between Live and Podcast/Mixshows.
                 val uri = mediaItem?.localConfiguration?.uri?.toString().orEmpty()
 
@@ -849,6 +908,102 @@ class RadioService : MediaLibraryService() {
             return resolveLibraryItem(mediaId)?.let { listOf(it) } ?: emptyList()
         }
         return resolveLibraryItem(mediaId)?.takeIf { it.localConfiguration?.uri != null }?.let { listOf(it) } ?: emptyList()
+    }
+
+    /** Media3 / Android Auto request the browse tree page by page (page 0 when all items fit). */
+    private fun <T> pageOf(items: List<T>, page: Int, pageSize: Int): List<T> {
+        if (pageSize <= 0) return items
+        val from = page.coerceAtLeast(0) * pageSize
+        if (from >= items.size) return emptyList()
+        return items.subList(from, minOf(items.size, from + pageSize))
+    }
+
+    /**
+     * Fallback for a [MediaItem] request that did not resolve to a library id: the assistant's
+     * `playFromSearch()` ("play <query> on Luga Radio") arrives as a MediaItem with an empty
+     * mediaId, no URI and only `requestMetadata.searchQuery`.
+     */
+    private fun resolveFallbackMediaItems(requested: MediaItem): List<MediaItem> {
+        val query = listOfNotNull(
+            requested.requestMetadata?.searchQuery,
+            requested.mediaId,
+            requested.mediaMetadata.title?.toString()
+        ).firstOrNull { it.isNotBlank() }.orEmpty()
+        return listOf(pickStreamForQuery(query))
+    }
+
+    /** Best live stream for a free-text query: "lq"/"low"/"128" -> LQ, everything else -> HQ. */
+    private fun pickStreamForQuery(query: String): MediaItem {
+        val q = query.trim().lowercase()
+        val wantsLq = q.contains("lq") || q.contains("low") || q.contains("128") || q.contains("light")
+        return if (wantsLq) streamLibraryItems.first { it.mediaId == "stream_lq" }
+        else streamLibraryItems.first { it.mediaId == "stream_hq" }
+    }
+
+    /**
+     * Search used by the car UI search box and the assistant: the live streams plus, when the user
+     * is signed in, the playlists whose name matches (their tracks are browsable from there).
+     */
+    private suspend fun searchLibrary(query: String): List<MediaItem> {
+        val q = normalizeKey(query)
+        if (q.isBlank()) return streamLibraryItems
+        val tokens = q.split(" ").filter { it.isNotBlank() }
+        val out = mutableListOf<MediaItem>()
+
+        for (item in streamLibraryItems) {
+            val haystack = normalizeKey(
+                listOfNotNull(
+                    item.mediaMetadata.title?.toString(),
+                    item.mediaMetadata.artist?.toString(),
+                    item.mediaId
+                ).joinToString(" ")
+            )
+            if (haystack.contains(q) || tokens.all { haystack.contains(it) }) out += item
+        }
+
+        if (PlaylistStore.getToken(this)?.isNotBlank() == true) {
+            val (playlists, _) = fetchPlaylistsForAuto()
+            for (playlist in playlists) {
+                val title = normalizePlaylistDisplayName(playlist.name)
+                if (!normalizeKey(title).contains(q)) continue
+                out += MediaItem.Builder()
+                    .setMediaId(MEDIA_ID_PLAYLIST_PREFIX + playlist.id)
+                    .setMediaMetadata(
+                        MediaMetadata.Builder()
+                            .setTitle(title)
+                            .setArtist("Luga Radio")
+                            .setIsBrowsable(true)
+                            .setIsPlayable(false)
+                            .build()
+                    )
+                    .build()
+            }
+        }
+        return out
+    }
+
+    /** Queue restored by [onPlaybackResumption] (media resumption / Auto reconnect). */
+    private suspend fun resolveResumptionQueue(): List<MediaItem> {
+        val last = prefs().getString(KEY_LAST_MEDIA_ID, null)?.trim().orEmpty()
+        if (last.isBlank()) return emptyList()
+        if (last.startsWith(MEDIA_ID_PLAYLIST_TRACK_PREFIX)) {
+            val parts = last.removePrefix(MEDIA_ID_PLAYLIST_TRACK_PREFIX).split("::", limit = 2)
+            if (parts.size == 2) {
+                val queue = buildPlaylistQueueStartingFromTrack(parts[0], parts[1])
+                if (queue.isNotEmpty()) return queue
+            }
+        }
+        return resolveLibraryItem(last)
+            ?.takeIf { it.localConfiguration?.uri != null }
+            ?.let { listOf(it) }
+            ?: emptyList()
+    }
+
+    private fun saveLastPlayedMediaId(mediaId: String) {
+        if (mediaId.isBlank()) return
+        val p = prefs()
+        if (p.getString(KEY_LAST_MEDIA_ID, null) == mediaId) return
+        p.edit().putString(KEY_LAST_MEDIA_ID, mediaId).apply()
     }
 
     private suspend fun buildPlaylistPlayableQueue(playlistId: String): List<MediaItem> {
@@ -1745,6 +1900,10 @@ private fun shouldDisplayTrack(title: String): Boolean {
         val builder = MediaMetadata.Builder()
             .setTitle(cleanedTitle)
             .setArtist("Lugaradio")
+            // The live stream is a playable, non-browsable leaf: keep the flags, the car UI reads
+            // them from the current item's metadata.
+            .setIsPlayable(true)
+            .setIsBrowsable(false)
 
         // For live stream we attach artwork to MediaMetadata so OneUI can render it.
         // IMPORTANT: do NOT force the fallback logo into artworkData if we have a real artwork URL but the bitmap
@@ -1768,6 +1927,9 @@ private fun shouldDisplayTrack(title: String): Boolean {
         }
 
         val updated = MediaItem.Builder()
+            // Keep the media id: Android Auto / media resumption identify the playing item by it
+            // (rebuilding the item with a null id made the car lose track of the current stream).
+            .setMediaId(current.mediaId)
             .setUri(uri)
             .setMediaMetadata(builder.build())
             .build()

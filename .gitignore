@@ -3,6 +3,7 @@
 build/
 app/build/
 .gradle-cache/
+.kotlin/
 
 # Android Studio / IntelliJ
 .idea/

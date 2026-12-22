@@ -1,3 +1,18 @@
+## [3.27] - 2026-12-22
+
+### Fixed (Google Play: "Auto App Quality Guidelines: App doesn't perform as expected")
+- **Android Auto: the voice command "play <query> on Luga Radio" played nothing** (`RadioService.kt`): Media3 delivers `TransportControls.playFromSearch()` as a `MediaItem` with an **empty mediaId, no URI and only `requestMetadata.searchQuery`**; `onAddMediaItems` returned that item unchanged, so the player received an item without a URI. New `resolveFallbackMediaItems()` / `pickStreamForQuery()` map the query to a stream ("lq"/"low"/"128" -> LQ, everything else -> HQ); an unknown media id now also falls back to the HQ stream instead of a silent dead item.
+- **The car search box returned no results**: `MediaLibrarySession.Callback.onSearch` / `onGetSearchResult` were not implemented (Media3 answered "not supported"). Added `searchLibrary()` (both live streams + playlists by name when signed in); `onSearch` notifies the result count, `onGetSearchResult` pages through the same list.
+- **Media resumption was not implemented** (`onPlaybackResumption`): Android's media resumption card and Android Auto after a reconnect / reboot got an empty queue. The last played media id is now persisted (`main_screen_cache` -> `last_media_id`, saved in `onMediaItemTransition`) and restored by `resolveResumptionQueue()` (a playlist track restores its queue), falling back to the HQ stream.
+- **The playing item lost its media id and playable flag after the first live metadata update** (`updateNowPlayingMetadata()`): the rebuilt `MediaItem` had no `setMediaId()` and its `MediaMetadata` had no `isPlayable`/`isBrowsable`, so as soon as a track title arrived the car saw a different, non-playable item (also broke resumption). Both are preserved now.
+- **`onGetChildren` ignored `page`/`pageSize`** - paged browse requests from the car could return the same items again; added `pageOf()`.
+- `AndroidManifest.xml`: removed the non-standard `android:permission=""` from the media browser service (it has to be bindable by the system / Android Auto without a permission).
+
+### Tests
+- new `androidTest/java/lradio/app/AutoLegacyBrowseTest.kt`: exercises the protocol Android Auto really uses (`androidx.media` `MediaBrowserCompat` + `MediaControllerCompat`, not the Media3 browser protocol of `AutoBrowseTest`): connect, root, subscribe, `playFromMediaId("stream_hq")` starts playback, `search("luga radio")` returns the streams, `playFromSearch("luga lq")` selects and plays `stream_lq`. Green on the Android Automotive OS emulator (`:app:connectedDebugAndroidTest`).
+- The same tests were also run against the **R8-minified release APK** (temporarily debug-signed, x86_64) to prove the obfuscated build keeps the Auto flow working.
+- Version bumped to 3.27 (`versionCode 17`, `versionName 1.2.5`).
+
 ## [3.26] - 2026-12-20
 
 ### Fixed (the two open Google Play findings)

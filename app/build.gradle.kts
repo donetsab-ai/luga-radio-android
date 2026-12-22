@@ -65,8 +65,10 @@ namespace = "lradio.app"
         // 15: safe WebView SSL error handler (Play rejected version code 14)
         // 16: R8 (minify + obfuscate + shrink resources) for the release bundle + App Links
         //     domain verification (autoVerify + /.well-known/assetlinks.json)
-        versionCode = 16
-        versionName = "1.2.4"
+        // 17: Android Auto fixes for "Auto App Quality Guidelines: App doesn't perform as expected"
+        //     (voice playFromSearch, car search, media resumption, mediaId kept on metadata updates)
+        versionCode = 17
+        versionName = "1.2.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
@@ -151,4 +153,6 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.media3:media3-session:1.4.1")
+    // MediaBrowserCompat / MediaControllerCompat: the legacy protocol Android Auto really uses.
+    androidTestImplementation("androidx.media:media:1.7.0")
 }

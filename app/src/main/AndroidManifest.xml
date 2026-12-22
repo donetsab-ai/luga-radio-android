@@ -64,7 +64,6 @@
             android:name=".RadioService"
             android:exported="true"
             android:foregroundServiceType="mediaPlayback"
-            android:permission=""
             tools:ignore="ExportedService">
             <intent-filter>
                 <!-- Media3 library browsing (Android Auto compatible). -->
