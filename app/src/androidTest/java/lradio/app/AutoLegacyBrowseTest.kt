@@ -97,10 +97,40 @@ class AutoLegacyBrowseTest {
             onMain { browser.subscribe(rootId!!, subscriptionCallback) }
             assertTrue("legacy onChildrenLoaded not called", childrenLatch.await(20, TimeUnit.SECONDS))
 
-            val ids = children.map { it.mediaId }
+            // Root children are browsable folders (the Android Automotive OS media app builds its
+            // tabs from browsable children only - playable leaves there mean "nothing to play").
+            val rootIds = children.map { it.mediaId }
+            assertTrue("Live Radio folder missing in legacy root $rootIds", rootIds.contains("stations_root"))
+            assertTrue(
+                "legacy root children must be browsable, got $rootIds",
+                children.all { it.isBrowsable }
+            )
+            val stations = children.first { it.mediaId == "stations_root" }
+            assertTrue("Live Radio folder must not be playable", !stations.isPlayable)
+
+            // The live streams are the playable children of that folder.
+            val stationsLatch = CountDownLatch(1)
+            val stationsChildren = mutableListOf<MediaBrowserCompat.MediaItem>()
+            val stationsCallback = object : MediaBrowserCompat.SubscriptionCallback() {
+                override fun onChildrenLoaded(
+                    parentId: String,
+                    childrenList: MutableList<MediaBrowserCompat.MediaItem>
+                ) {
+                    stationsChildren += childrenList
+                    stationsLatch.countDown()
+                }
+
+                override fun onError(parentId: String) {
+                    stationsLatch.countDown()
+                }
+            }
+            onMain { browser.subscribe("stations_root", stationsCallback) }
+            assertTrue("legacy stations children not loaded", stationsLatch.await(20, TimeUnit.SECONDS))
+
+            val ids = stationsChildren.map { it.mediaId }
             assertTrue("HQ stream missing in legacy tree $ids", ids.contains("stream_hq"))
             assertTrue("LQ stream missing in legacy tree $ids", ids.contains("stream_lq"))
-            val hq = children.first { it.mediaId == "stream_hq" }
+            val hq = stationsChildren.first { it.mediaId == "stream_hq" }
             assertTrue("HQ stream is not playable in the legacy tree", hq.isPlayable)
             assertTrue("HQ stream must not be browsable", !hq.isBrowsable)
 

@@ -67,8 +67,11 @@ namespace = "lradio.app"
         //     domain verification (autoVerify + /.well-known/assetlinks.json)
         // 17: Android Auto fixes for "Auto App Quality Guidelines: App doesn't perform as expected"
         //     (voice playFromSearch, car search, media resumption, mediaId kept on metadata updates)
-        versionCode = 17
-        versionName = "1.2.5"
+        // 18: browsable "Live Radio" folder in the library root (the car media apps build their
+        //     tabs from browsable root children - with only playable leaves they showed
+        //     "Media isn't available for this list")
+        versionCode = 18
+        versionName = "1.2.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

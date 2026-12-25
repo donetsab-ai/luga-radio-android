@@ -1,3 +1,16 @@
+## [3.28] - 2026-12-25
+
+### Fixed (Google Play, still rejected 25 Dec: "Auto App Quality Guidelines: App doesn't perform as expected" = criterion EP-1)
+- **The library root had only playable leaves, so the car media apps had "nothing to play"** (`RadioService.kt`): the root's children were the two live streams (`isPlayable = true`, `isBrowsable = false`). Both the Android Automotive OS media app and Android Auto build the tabs/sources of a media app from the **browsable** children of the root; reproduced on the Android Automotive OS emulator: `Lugaradio` was listed under *Switch apps*, but selecting it showed **"Media isn't available for this list"** (`BrowseViewController` filters the root children with `isBrowsable` and shows `R.string.nothing_to_play` when none is left - `MediaSource.isMediaTemplate()` had accepted the app because of `androidx.car.app.launchable=true`).
+  - new browsable folder `stations_root` (**"Live Radio"**, artist "Luga Radio") that holds the two live streams; `buildRootChildren()` now returns `[Live Radio, Playlists (when signed in)]`, `onGetChildren("stations_root")` returns the streams, `resolveLibraryItem("stations_root")` returns the folder. Android Auto browses the same tree (one tap deeper: Live Radio -> HQ/LQ).
+  - verified on the AAOS emulator: the media app now shows the **Live Radio** tab with **Luga Radio — HQ / LQ**, tapping HQ starts playback (`PlaybackState.state=PLAYING`, position advancing) and the **Now Playing** screen shows the live ICY title.
+- **The car "Like" button had the display name "0"** (`buildNowPlayingCommandButtons()`): the custom action label in the car UI was the bare likes count; it is now `Like` / `Like <n>`.
+- Diagnostics: `onConnect`, `onGetLibraryRoot`, `onGetChildren` and `onGetItem` now log the calling controller package/uid and the requested page (Log.d tag `RadioService`) - that is how the empty-tab behaviour above was found.
+
+### Tests
+- `AutoBrowseTest` and `AutoLegacyBrowseTest` follow the new tree: root children must all be browsable folders (`stations_root`), the streams (`stream_hq`, `stream_lq`) must be playable leaves inside `stations_root`, `playFromMediaId`, `search` and `playFromSearch` unchanged. `:app:connectedDebugAndroidTest` green on the AAOS emulator.
+- Version bumped to 3.28 (`versionCode 18`, `versionName 1.2.6`).
+
 ## [3.27] - 2026-12-22
 
 ### Fixed (Google Play: "Auto App Quality Guidelines: App doesn't perform as expected")

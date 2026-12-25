@@ -60,16 +60,33 @@ class AutoBrowseTest {
             assertNotNull("library root item is null", root)
             assertEquals("Luga Radio", root!!.mediaMetadata.title?.toString())
 
-            // 2) Root children: live streams (and "Playlists" when signed in).
+            // 2) Root children are folders (browsable): the Android Automotive OS media app only
+            //    builds its tabs from browsable children ("Live Radio", "Playlists" when signed in).
             val childrenFuture = onMain { browser.getChildren("root", 0, 50, null) }
             val childrenResult = childrenFuture.get(20, TimeUnit.SECONDS)
             assertEquals(0, childrenResult.resultCode)
-            val children = childrenResult.value ?: emptyList()
+            val rootChildren = childrenResult.value ?: emptyList()
+            val rootIds = rootChildren.map { it.mediaId }
+            assertTrue("Live Radio folder missing in $rootIds", rootIds.contains("stations_root"))
+            assertTrue(
+                "root children must be browsable folders, got $rootIds",
+                rootChildren.all { it.mediaMetadata.isBrowsable == true }
+            )
+
+            // 3) The live streams live inside the "Live Radio" folder.
+            val stationsFuture = onMain { browser.getChildren("stations_root", 0, 50, null) }
+            val stationsResult = stationsFuture.get(20, TimeUnit.SECONDS)
+            assertEquals(0, stationsResult.resultCode)
+            val children = stationsResult.value ?: emptyList()
             val ids = children.map { it.mediaId }
             assertTrue("HQ stream missing in $ids", ids.contains("stream_hq"))
             assertTrue("LQ stream missing in $ids", ids.contains("stream_lq"))
+            assertTrue(
+                "streams must be playable leaves, got $ids",
+                children.all { it.mediaMetadata.isPlayable == true }
+            )
 
-            // 3) Play the HQ stream and wait for playback to start.
+            // 4) Play the HQ stream and wait for playback to start.
             val hq = children.first { it.mediaId == "stream_hq" }
             onMain {
                 browser.setMediaItem(hq)

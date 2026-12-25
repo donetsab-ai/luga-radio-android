@@ -143,6 +143,7 @@ class RadioService : MediaLibraryService() {
         // Last played media id: restored by onPlaybackResumption (media resumption / Auto reconnect).
         private const val KEY_LAST_MEDIA_ID = "last_media_id"
 
+        private const val MEDIA_ID_STATIONS_ROOT = "stations_root"
         private const val MEDIA_ID_PLAYLISTS_ROOT = "playlists_root"
         private const val MEDIA_ID_PLAYLIST_PREFIX = "playlist::"
         private const val MEDIA_ID_PLAYLIST_PLAY_PREFIX = "playlist_play::"
@@ -305,6 +306,25 @@ class RadioService : MediaLibraryService() {
             .build()
     }
 
+    /**
+     * Folder that holds the live streams. The root children must be BROWSABLE nodes: the Android
+     * Automotive OS media app builds its tabs from browsable children only and shows
+     * "Media isn't available for this list" when the root has just playable leaves.
+     */
+    private val stationsRootItem: MediaItem by lazy {
+        MediaItem.Builder()
+            .setMediaId(MEDIA_ID_STATIONS_ROOT)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle("Live Radio")
+                    .setArtist("Luga Radio")
+                    .setIsBrowsable(true)
+                    .setIsPlayable(false)
+                    .build()
+            )
+            .build()
+    }
+
     // Used to distinguish a real item switch (URI changed) from a metadata-only update
     // where we replace the current MediaItem with the same URI.
     private var lastTransitionUri: String = ""
@@ -390,6 +410,7 @@ class RadioService : MediaLibraryService() {
                 browser: MediaSession.ControllerInfo,
                 params: MediaLibraryService.LibraryParams?
             ): ListenableFuture<LibraryResult<MediaItem>> {
+                Log.d(TAG, "onGetLibraryRoot from ${browser.packageName} (uid=${browser.uid}) params=$params")
                 return Futures.immediateFuture(LibraryResult.ofItem(libraryRootItem, params))
             }
 
@@ -404,12 +425,15 @@ class RadioService : MediaLibraryService() {
                 return futureLibraryResultList(params) {
                     val all = when {
                         parentId == "root" -> buildRootChildren()
+                        parentId == MEDIA_ID_STATIONS_ROOT -> streamLibraryItems
                         parentId == MEDIA_ID_PLAYLISTS_ROOT -> buildPlaylistBrowseItems()
                         parentId.startsWith(MEDIA_ID_PLAYLIST_PREFIX) -> buildPlaylistChildItems(parentId.removePrefix(MEDIA_ID_PLAYLIST_PREFIX))
                         else -> emptyList()
                     }
                     // Android Auto asks for one page at a time (page 0 when everything fits).
-                    pageOf(all, page, pageSize)
+                    val pageItems = pageOf(all, page, pageSize)
+                    Log.d(TAG, "onGetChildren from ${browser.packageName} parent='$parentId' page=$page pageSize=$pageSize -> ${pageItems.size}/${all.size} items")
+                    pageItems
                 }
             }
 
@@ -466,6 +490,7 @@ class RadioService : MediaLibraryService() {
                 browser: MediaSession.ControllerInfo,
                 mediaId: String
             ): ListenableFuture<LibraryResult<MediaItem>> {
+                Log.d(TAG, "onGetItem from ${browser.packageName} id='$mediaId'")
                 return futureLibraryResultItem { resolveLibraryItem(mediaId) }
             }
 
@@ -503,6 +528,7 @@ class RadioService : MediaLibraryService() {
                 session: MediaSession,
                 controller: MediaSession.ControllerInfo
             ): ConnectionResult {
+                Log.d(TAG, "onConnect from ${controller.packageName} (uid=${controller.uid}, trusted=${controller.isTrusted})")
                 val base = super.onConnect(session, controller)
                 val commandsBuilder = base.availableSessionCommands.buildUpon()
                 try {
@@ -725,7 +751,8 @@ class RadioService : MediaLibraryService() {
 
             val likeButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
                 .setCustomIconResId(if (currentTrackLikedInSession) R.drawable.ic_auto_heart_filled_orange else R.drawable.ic_auto_heart_outline_white)
-                .setDisplayName(currentLiveTrackLikesCount.toString())
+                // The car UI shows the display name next to the icon: a bare "0" looked broken.
+                .setDisplayName(if (currentLiveTrackLikesCount > 0) "Like $currentLiveTrackLikesCount" else "Like")
                 .setSessionCommand(SessionCommand(ACTION_LIKE_CURRENT, Bundle.EMPTY))
                 .build()
 
@@ -764,9 +791,15 @@ class RadioService : MediaLibraryService() {
         }
     }
 
+    /**
+     * Root children are folders (browsable), not the streams themselves: Android Automotive OS
+     * builds the tabs of its media app from browsable children only (with a flat list of playable
+     * leaves the app shows "Media isn't available for this list"). Android Auto browses the same
+     * tree, one tap deeper.
+     */
     private fun buildRootChildren(): List<MediaItem> {
         val out = mutableListOf<MediaItem>()
-        out += streamLibraryItems
+        out += stationsRootItem
         if (PlaylistStore.getToken(this)?.isNotBlank() == true) out += playlistRootItem
         return out
     }
@@ -831,6 +864,7 @@ class RadioService : MediaLibraryService() {
 
     private suspend fun resolveLibraryItem(mediaId: String): MediaItem? {
         if (mediaId == "root") return libraryRootItem
+        if (mediaId == MEDIA_ID_STATIONS_ROOT) return stationsRootItem
         if (mediaId == MEDIA_ID_PLAYLISTS_ROOT) return playlistRootItem
         streamLibraryItems.firstOrNull { it.mediaId == mediaId }?.let { return it }
         if (mediaId.startsWith(MEDIA_ID_PLAYLIST_PREFIX)) {
