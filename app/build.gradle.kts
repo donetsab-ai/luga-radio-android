@@ -73,8 +73,10 @@ namespace = "lradio.app"
         // 19: the car library also exposes the public Mix Shows and Top 40 sections (EP-1: the car
         //     experience must match the app / its Play listing)
         // 20: live stream URL fallback (Shoutcast port blocked -> HTTPS 8443 endpoint of the site)
-        versionCode = 20
-        versionName = "1.2.8"
+        // 21: AAOS own-screen criteria (launcher hidden on automotive, no animations/marquee, white
+        //     car icons) + Android Automotive OS screenshots for the Play listing (EP-4)
+        versionCode = 21
+        versionName = "1.2.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

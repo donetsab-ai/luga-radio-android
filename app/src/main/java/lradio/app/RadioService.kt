@@ -48,6 +48,7 @@ import lradio.app.network.sendTrackLike
 import lradio.app.playlists.PlaylistApi
 import lradio.app.playlists.PlaylistStore
 import lradio.app.playlists.PlaylistIds
+import lradio.app.util.hideLauncherOnAutomotive
 import android.os.Bundle
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -352,7 +353,10 @@ class RadioService : MediaLibraryService() {
      */
     private val stationsRootItem: MediaItem by lazy { folderItem(MEDIA_ID_STATIONS_ROOT, "Live Radio") }
 
-    /** Public Mix Shows / podcasts (same data as the MixShows screen of the phone app). */
+    /**
+     * Public Mix Shows / podcasts (the same main.txt episodes the phone app's MixShows/Podcast
+     * screens show). Title kept short: the car tab bar truncates anything longer than ~11 chars.
+     */
     private val mixShowsRootItem: MediaItem by lazy { folderItem(MEDIA_ID_MIXSHOWS_ROOT, "Mix Shows") }
 
     /** Public Top 40 chart (same data as the Top 40 screen of the phone app). */
@@ -437,6 +441,8 @@ class RadioService : MediaLibraryService() {
     override fun onCreate() {
         super.onCreate()
         Log.d(TAG, "onCreate")
+        // Android Automotive OS: the app is driven by the car media UI (PE-1) - no launcher icon.
+        hideLauncherOnAutomotive()
         setMediaNotificationProvider(ThrottledMediaNotificationProvider(this))
 
         player = ExoPlayer.Builder(this).build()
@@ -805,14 +811,16 @@ class RadioService : MediaLibraryService() {
             currentTrackInAnyPlaylist = isCurrentTrackInAnyPlaylist()
 
             val likeButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setCustomIconResId(if (currentTrackLikedInSession) R.drawable.ic_auto_heart_filled_orange else R.drawable.ic_auto_heart_outline_white)
+                // VD-2: white icon set (the car UI colorizes it); the state is shown by the shape.
+                .setCustomIconResId(if (currentTrackLikedInSession) R.drawable.ic_auto_heart_filled_white else R.drawable.ic_auto_heart_outline_white)
                 // The car UI shows the display name next to the icon: a bare "0" looked broken.
                 .setDisplayName(if (currentLiveTrackLikesCount > 0) "Like $currentLiveTrackLikesCount" else "Like")
                 .setSessionCommand(SessionCommand(ACTION_LIKE_CURRENT, Bundle.EMPTY))
                 .build()
 
             val addButton = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-                .setCustomIconResId(if (currentTrackInAnyPlaylist) R.drawable.ic_auto_playlist_add_orange else R.drawable.ic_auto_playlist_add_white)
+                // VD-2: white icon set; "added" is a check mark instead of the orange accent.
+                .setCustomIconResId(if (currentTrackInAnyPlaylist) R.drawable.ic_auto_playlist_added_white else R.drawable.ic_auto_playlist_add_white)
                 .setDisplayName("Add to playlist")
                 .setSessionCommand(SessionCommand(ACTION_ADD_CURRENT_TO_DEFAULT_PLAYLIST, Bundle.EMPTY))
                 .build()

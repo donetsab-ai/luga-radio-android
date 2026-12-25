@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
+import lradio.app.util.isAutomotiveOs
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.util.Random
@@ -83,9 +84,11 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
     val month = remember(tick) { java.time.LocalDate.now().monthValue }
     val night = remember(tick) { computeNightFactor(LocalTime.now()) }
     val animationsEnabled = remember {
-        runCatching {
+        val systemAnimations = runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
         }.getOrDefault(true)
+        // SA-1: no animated elements on the car screen (Android Automotive OS): static blobs only.
+        systemAnimations && !context.isAutomotiveOs()
     }
 
     val transition = rememberInfiniteTransition(label = "ambientBackdrop")

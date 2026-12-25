@@ -33,13 +33,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import lradio.app.R
+import lradio.app.util.isAutomotiveOs
 
 /** Shows [SplashOverlay] for ~2 seconds on app start and fades it out. */
 @Composable
 fun SplashHost(modifier: Modifier = Modifier) {
+    // SA-1: no animated elements on the car screen (the splash has a zoom + light sweep).
+    if (LocalContext.current.isAutomotiveOs()) return
     var visible by remember { mutableStateOf(true) }
     LaunchedEffect(Unit) {
         delay(2000)

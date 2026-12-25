@@ -1,3 +1,28 @@
+## [3.31] - 2026-12-25
+
+### Changed (AAOS: own-screen criteria PE-1 / SA-1 / ST-1 / VD-2) + Play EP-4 assets
+- **The phone UI is no longer exposed in the car (PE-1)** (`util/Automotive.kt`, `AndroidManifest.xml`,
+  `RadioService.onCreate`, `MainActivity.onCreate`): the launcher entry is an `activity-alias`
+  (`lradio.app.LauncherAlias`, target `MainActivity`) and `hideLauncherOnAutomotive()` disables it on Android
+  Automotive OS (`PackageManager.FEATURE_AUTOMOTIVE`), so the app is used only through the car media UI. On
+  phones nothing changes. Verified on the AAOS emulator: `cmd package resolve-activity -c LAUNCHER lradio.app`
+  -> `lradio.app/.LauncherAlias` before, `No activity found` after the service started, and the car media app
+  still lists Lugaradio.
+- **No animated elements / scrolling text in the car (SA-1, ST-1)**: `AmbientBackdrop` draws static blobs (no
+  drifting blobs, no seasonal particles) on automotive; `SplashHost` is skipped there; the player title uses
+  `basicMarquee()` only when not automotive (`StreamDropdown`).
+- **White icon set for the car actions (VD-2)**: new `ic_auto_heart_filled_white.xml` (liked) and
+  `ic_auto_playlist_added_white.xml` (already in a playlist); `buildNowPlayingCommandButtons()` now uses the
+  white heart (outline / filled) and the white playlist add / added icons so the car UI can colorize them.
+  The now unused `ic_auto_heart_filled_orange.xml` and `ic_auto_playlist_add_orange.xml` were removed.
+- **EP-4 assets**: Android Automotive OS screenshots for the Play listing in `docs/play/aaos/` -
+  `landscape_1_browse.png`, `landscape_2_now_playing.png` (1024x768) and `portrait_1_browse.png`,
+  `portrait_2_now_playing.png` (800x1280), captured from the generic AAOS emulator system image;
+  `docs/play/README.md` lists the upload path, the required resolutions and a "listing vs car" feature table
+  (the Play description promises live stream, mix shows, Top 40, podcasts, chat and playlists: the first four
+  are in the car now, playlists after sign-in, chat is phone-only - a one-line listing addition is suggested).
+- Version bumped to 3.31 (`versionCode 21`, `versionName` 1.2.9).
+
 ## [3.30] - 2026-12-25
 
 ### Fixed (Play Console detail for the Auto rejection: "your app is unable to play the audio content in the Android Auto environment… make sure your app is able to play the radio")

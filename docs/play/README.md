@@ -1,0 +1,62 @@
+# Google Play — Android Automotive OS assets and listing check (EP-4)
+
+Criterion **EP-4** (Car app quality, "Car ready" tier):
+*"Android Automotive OS only: The app listing on Google Play Store must include screenshots for the
+Android Automotive OS form factor."*
+
+## 1. Screenshots in this folder
+
+Taken with the Android Automotive OS emulator (generic system image, no OEM skin), as the Play help
+page requires ("Use the Android Automotive OS emulator's Automotive (1024p landscape) and Automotive
+Portrait hardware profiles"):
+
+| file | size | what it shows |
+|---|---|---|
+| `aaos/landscape_1_browse.png` | 1024 x 768 | Luga Radio in the car media app: tabs **Live Radio / Mix Shows / Top 40**, streams HQ + LQ |
+| `aaos/landscape_2_now_playing.png` | 1024 x 768 | **Now Playing** with the live track, white Like / Add-to-playlist actions |
+| `aaos/portrait_1_browse.png` | 800 x 1280 | same browse screen in the portrait profile |
+| `aaos/portrait_2_now_playing.png` | 800 x 1280 | Now Playing in the portrait profile |
+
+Google Play requirement (Play Console Help, "Add preview assets"):
+> "If you provide Android Automotive OS screenshots, you must provide at least 2 portraits
+> (800 px by 1,280 px) and 2 landscape (1,024 px by 768 px) screenshots."
+
+### Where to upload
+
+Play Console -> **Grow users -> Store presence -> Main store listing -> Graphics** ->
+scroll to the **Android Automotive OS** section -> upload the two portraits and the two landscape
+files above (PNG, < 8 MB each, already at the exact required resolutions).
+
+## 2. Listing text vs. what is available in the car (EP-1)
+
+Current Play description ("Основные функции") and how it maps to the car (Android Auto / AAOS):
+
+| listed feature | in the car |
+|---|---|
+| Круглосуточная прямая трансляция | Live Radio -> Luga Radio — HQ / LQ |
+| Эксклюзивные микс-шоу | Mix Shows (episodes from `main.txt`) |
+| Топ-40 чарт | Top 40 (chart order) |
+| Подкасты | the same Mix Shows episode list (`PodcastMainRepository` / `main.txt`) |
+| Чат в реальном времени | not in the car (phone only) |
+| Избранное и плейлисты | Like button in Now Playing; Playlists folder appears after sign-in |
+
+Recommendation (one line added to the Play description, optional but removes any EP-1 doubt):
+
+> В Android Auto и Android Automotive доступны: прямая трансляция, миксы и подкасты, Топ-40,
+> а также ваши плейлисты после входа в аккаунт.
+
+## 3. How the screenshots were produced (reproducible)
+
+```powershell
+# landscape AVD: automotive_1024p_landscape (1024x768, 160 dpi)
+# portrait AVD:  same system image, config.ini hw.lcd.width=800, hw.lcd.height=1280,
+#                hw.initialOrientation=portrait
+adb -s emulator-5554 shell settings put system user_rotation 0   # landscape orientation
+adb -s emulator-5554 shell am start -n com.android.car.media/.MediaDispatcherActivity
+# ... "Switch apps" -> Lugaradio -> Live Radio -> Luga Radio — HQ
+adb -s emulator-5554 shell "screencap -p -d <main-display-id> /sdcard/shot.png"
+adb -s emulator-5554 pull /sdcard/shot.png docs/play/aaos/<name>.png
+```
+
+The AAOS emulator has two displays (`dumpsys SurfaceFlinger --display-id`); the main one is the
+first id listed ("EMU_display_0").

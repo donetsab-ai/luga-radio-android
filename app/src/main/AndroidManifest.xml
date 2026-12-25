@@ -41,10 +41,6 @@
             android:launchMode="singleTop"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
             android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- autoVerify="true": Play Console verifies https://lradio.in/.well-known/assetlinks.json
                  (Content-Type: application/json) against the app signing certificate, otherwise the
                  linked web links open the browser / chooser instead of the app. -->
@@ -59,6 +55,22 @@
                 <data android:scheme="http" />
             </intent-filter>
         </activity>
+
+        <!-- Launcher entry as a separate alias so it can be hidden on Android Automotive OS
+             (PE-1: a media app must not offer functionality through its own activity in the car;
+             RadioService.onCreate disables the alias there). On phones it stays enabled. -->
+        <activity-alias
+            android:name=".LauncherAlias"
+            android:targetActivity=".MainActivity"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="Lugaradio">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <service
             android:name=".RadioService"

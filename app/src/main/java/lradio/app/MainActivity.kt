@@ -75,6 +75,8 @@ import kotlinx.coroutines.isActive
 import lradio.app.ui.LRadioTheme
 import lradio.app.ui.AmbientBackdrop
 import lradio.app.ui.AmbientOverlay
+import lradio.app.util.hideLauncherOnAutomotive
+import lradio.app.util.isAutomotiveOs
 import lradio.app.ui.LocalWeatherInfo
 import lradio.app.ui.rememberWeatherInfo
 import lradio.app.ui.HeaderWeatherChip
@@ -290,6 +292,10 @@ private val episodePlayerModelSaver: Saver<EpisodePlayerModel?, Any> = mapSaver(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Android Automotive OS: hide the phone launcher entry (PE-1 - the car media UI is the
+        // entry point; the app's own activity is only for setup/sign-in).
+        hideLauncherOnAutomotive()
 
         // Android 15 (targetSdk 35) enables edge-to-edge by default and Android 16 (targetSdk 36)
         // ignores the theme opt-out (windowOptOutEdgeToEdgeEnforcement), so the Compose UI applies
@@ -2515,6 +2521,10 @@ private fun StreamDropdown(
     val configuration = LocalConfiguration.current
     // Keep some breathing room from system bars; menu becomes scrollable if needed (e.g., landscape)
     val maxMenuHeight = (configuration.screenHeightDp.dp - 24.dp).coerceAtLeast(120.dp)
+
+    // ST-1: no automatically scrolling text in the car (Android Automotive OS).
+    val dropdownContext = LocalContext.current
+    val marqueeEnabled = remember(dropdownContext) { !dropdownContext.isAutomotiveOs() }
     
     val menuScrollState = rememberScrollState()
 
@@ -2552,7 +2562,7 @@ private fun StreamDropdown(
                     overflow = TextOverflow.Clip,
                     modifier = Modifier
                         .weight(1f)
-                        .basicMarquee()
+                        .then(if (marqueeEnabled) Modifier.basicMarquee() else Modifier)
                 )
 
                 // Simple chevron; avoids ExposedDropdownMenu APIs (compat across Material versions)
