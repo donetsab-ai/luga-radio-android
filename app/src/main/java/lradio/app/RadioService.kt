@@ -40,6 +40,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancel
 import lradio.app.network.ArtworkRepository
 import lradio.app.network.AirBaseShowRepository
+import lradio.app.network.PodcastMainRepository
+import lradio.app.network.Top40Repository
 import lradio.app.network.TrackBaseRepository
 import lradio.app.network.sendTrackLike
 import lradio.app.playlists.PlaylistApi
@@ -143,7 +145,15 @@ class RadioService : MediaLibraryService() {
         // Last played media id: restored by onPlaybackResumption (media resumption / Auto reconnect).
         private const val KEY_LAST_MEDIA_ID = "last_media_id"
 
+        // How many episodes the car browse list shows (each row is cheap, but the list must load in <10 s).
+        private const val MIXSHOWS_LIST_LIMIT = 40
+        private const val SEARCH_RESULT_LIMIT = 30
+
         private const val MEDIA_ID_STATIONS_ROOT = "stations_root"
+        private const val MEDIA_ID_MIXSHOWS_ROOT = "mixshows_root"
+        private const val MEDIA_ID_MIXSHOW_EPISODE_PREFIX = "mixshow_ep::"
+        private const val MEDIA_ID_TOP40_ROOT = "top40_root"
+        private const val MEDIA_ID_TOP40_TRACK_PREFIX = "top40_track::"
         private const val MEDIA_ID_PLAYLISTS_ROOT = "playlists_root"
         private const val MEDIA_ID_PLAYLIST_PREFIX = "playlist::"
         private const val MEDIA_ID_PLAYLIST_PLAY_PREFIX = "playlist_play::"
@@ -202,8 +212,23 @@ class RadioService : MediaLibraryService() {
         val alreadyHasData = try { md.artworkData != null } catch (_: Throwable) { false }
         if (alreadyHasData) return
 
-        val artUrl = md.artworkUri?.toString().orEmpty().trim()
-        if (artUrl.isBlank()) return
+        var artUrl = md.artworkUri?.toString().orEmpty().trim()
+        if (artUrl.isBlank()) {
+            // Mix Shows / Top 40 rows come from the car browse list without an artwork URI (the
+            // lookup is done here, lazily, so the browse list itself stays fast).
+            val isMix = isPodcastOrMixshowUri(uriStr)
+            val artist = md.artist?.toString().orEmpty().trim()
+            val title = md.title?.toString().orEmpty().trim()
+            artUrl = runCatching {
+                resolveAutoArtworkUri(
+                    isMixShows = isMix,
+                    rawName = title,
+                    artist = artist,
+                    title = title
+                )
+            }.getOrNull().orEmpty().trim()
+            if (artUrl.isBlank()) return
+        }
 
         val cached = getCachedArtworkBytes(artUrl)
         val bytes = cached ?: withContext(Dispatchers.IO) {
@@ -226,7 +251,7 @@ class RadioService : MediaLibraryService() {
             .setArtist(md.artist)
             .setTitle(md.title)
             .setAlbumTitle(md.albumTitle)
-            .setArtworkUri(md.artworkUri)
+            .setArtworkUri(md.artworkUri ?: runCatching { Uri.parse(artUrl) }.getOrNull())
             .apply {
                 try { setIsBrowsable(md.isBrowsable) } catch (_: Throwable) {}
                 try { setIsPlayable(md.isPlayable) } catch (_: Throwable) {}
@@ -311,12 +336,20 @@ class RadioService : MediaLibraryService() {
      * Automotive OS media app builds its tabs from browsable children only and shows
      * "Media isn't available for this list" when the root has just playable leaves.
      */
-    private val stationsRootItem: MediaItem by lazy {
-        MediaItem.Builder()
-            .setMediaId(MEDIA_ID_STATIONS_ROOT)
+    private val stationsRootItem: MediaItem by lazy { folderItem(MEDIA_ID_STATIONS_ROOT, "Live Radio") }
+
+    /** Public Mix Shows / podcasts (same data as the MixShows screen of the phone app). */
+    private val mixShowsRootItem: MediaItem by lazy { folderItem(MEDIA_ID_MIXSHOWS_ROOT, "Mix Shows") }
+
+    /** Public Top 40 chart (same data as the Top 40 screen of the phone app). */
+    private val top40RootItem: MediaItem by lazy { folderItem(MEDIA_ID_TOP40_ROOT, "Top 40") }
+
+    private fun folderItem(mediaId: String, title: String): MediaItem {
+        return MediaItem.Builder()
+            .setMediaId(mediaId)
             .setMediaMetadata(
                 MediaMetadata.Builder()
-                    .setTitle("Live Radio")
+                    .setTitle(title)
                     .setArtist("Luga Radio")
                     .setIsBrowsable(true)
                     .setIsPlayable(false)
@@ -426,6 +459,8 @@ class RadioService : MediaLibraryService() {
                     val all = when {
                         parentId == "root" -> buildRootChildren()
                         parentId == MEDIA_ID_STATIONS_ROOT -> streamLibraryItems
+                        parentId == MEDIA_ID_MIXSHOWS_ROOT -> buildMixShowEpisodeItems()
+                        parentId == MEDIA_ID_TOP40_ROOT -> buildTop40Items()
                         parentId == MEDIA_ID_PLAYLISTS_ROOT -> buildPlaylistBrowseItems()
                         parentId.startsWith(MEDIA_ID_PLAYLIST_PREFIX) -> buildPlaylistChildItems(parentId.removePrefix(MEDIA_ID_PLAYLIST_PREFIX))
                         else -> emptyList()
@@ -796,10 +831,15 @@ class RadioService : MediaLibraryService() {
      * builds the tabs of its media app from browsable children only (with a flat list of playable
      * leaves the app shows "Media isn't available for this list"). Android Auto browses the same
      * tree, one tap deeper.
+     *
+     * The public sections of the phone app (Mix Shows, Top 40) are exposed here as well, so the car
+     * experience matches what the app / its Play listing offers (Criteria EP-1).
      */
     private fun buildRootChildren(): List<MediaItem> {
         val out = mutableListOf<MediaItem>()
         out += stationsRootItem
+        out += mixShowsRootItem
+        out += top40RootItem
         if (PlaylistStore.getToken(this)?.isNotBlank() == true) out += playlistRootItem
         return out
     }
@@ -862,10 +902,93 @@ class RadioService : MediaLibraryService() {
         return out
     }
 
+    /**
+     * Mix Shows / podcasts (main.txt, public - the same list the phone app's MixShows/Podcast
+     * screens show), newest first. No artwork lookups here: 40+ network calls would push the car
+     * browse list over the 10 s content-load limit; the cover is resolved when an episode starts.
+     */
+    private suspend fun buildMixShowEpisodeItems(limit: Int = MIXSHOWS_LIST_LIMIT): List<MediaItem> {
+        val episodes = runCatching { PodcastMainRepository.loadAllCached() }.getOrDefault(emptyList())
+            .sortedWith(
+                compareByDescending<PodcastMainRepository.Episode> { it.epochMs ?: Long.MIN_VALUE }
+                    .thenByDescending { it.dateRaw }
+            )
+        return episodes.take(limit).mapNotNull { buildMixShowEpisodeItem(it) }
+    }
+
+    private fun buildMixShowEpisodeItem(episode: PodcastMainRepository.Episode): MediaItem? {
+        val title = episode.title.trim()
+        if (title.isBlank()) return null
+        val uri = buildAutoPlaylistTrackUri(isMixShows = true, style = "mixshow", rawTitle = title) ?: return null
+        return MediaItem.Builder()
+            .setMediaId(MEDIA_ID_MIXSHOW_EPISODE_PREFIX + episode.fileName.trim())
+            .setUri(uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title)
+                    .setArtist("Mix Shows")
+                    .setAlbumTitle("Luga Radio")
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .build()
+            )
+            .build()
+    }
+
+    /** Top 40 chart (base.txt / top40 feed, public), in chart order. */
+    private suspend fun buildTop40Items(): List<MediaItem> {
+        val index = runCatching { Top40Repository().loadTop40Keys() }.getOrNull() ?: Top40Repository.Top40Index.EMPTY
+        return index.entries.mapIndexedNotNull { position, entry -> buildTop40Item(entry, position) }
+    }
+
+    private fun buildTop40Item(entry: Top40Repository.Top40Entry, position: Int): MediaItem? {
+        val raw = entry.rawTitle.trim()
+        if (raw.isBlank()) return null
+        val uri = buildAutoPlaylistTrackUri(isMixShows = false, style = entry.style, rawTitle = raw) ?: return null
+        val (artist, title) = splitArtistTitle(raw)
+        return MediaItem.Builder()
+            .setMediaId(MEDIA_ID_TOP40_TRACK_PREFIX + raw)
+            .setUri(uri)
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(title.ifBlank { raw })
+                    .setArtist(artist.ifBlank { "Top 40" })
+                    .setAlbumTitle("Top 40")
+                    .setTrackNumber(position + 1)
+                    .setIsBrowsable(false)
+                    .setIsPlayable(true)
+                    .build()
+            )
+            .build()
+    }
+
+    /** Queue that starts at [mediaId] and wraps around, so Next/Prev work in the car. */
+    private fun queueStartingFrom(items: List<MediaItem>, mediaId: String): List<MediaItem> {
+        if (items.isEmpty()) return emptyList()
+        val index = items.indexOfFirst { it.mediaId == mediaId }
+        if (index <= 0) return items
+        return items.subList(index, items.size) + items.subList(0, index)
+    }
+
     private suspend fun resolveLibraryItem(mediaId: String): MediaItem? {
         if (mediaId == "root") return libraryRootItem
         if (mediaId == MEDIA_ID_STATIONS_ROOT) return stationsRootItem
+        if (mediaId == MEDIA_ID_MIXSHOWS_ROOT) return mixShowsRootItem
+        if (mediaId == MEDIA_ID_TOP40_ROOT) return top40RootItem
         if (mediaId == MEDIA_ID_PLAYLISTS_ROOT) return playlistRootItem
+        if (mediaId.startsWith(MEDIA_ID_MIXSHOW_EPISODE_PREFIX)) {
+            val fileName = mediaId.removePrefix(MEDIA_ID_MIXSHOW_EPISODE_PREFIX)
+            val episode = runCatching { PodcastMainRepository.loadAllCached() }.getOrDefault(emptyList())
+                .firstOrNull { it.fileName.trim() == fileName }
+            return episode?.let { buildMixShowEpisodeItem(it) }
+        }
+        if (mediaId.startsWith(MEDIA_ID_TOP40_TRACK_PREFIX)) {
+            val raw = mediaId.removePrefix(MEDIA_ID_TOP40_TRACK_PREFIX)
+            val index = runCatching { Top40Repository().loadTop40Keys() }.getOrNull() ?: Top40Repository.Top40Index.EMPTY
+            val position = index.entries.indexOfFirst { it.rawTitle.trim() == raw }
+            if (position < 0) return null
+            return buildTop40Item(index.entries[position], position)
+        }
         streamLibraryItems.firstOrNull { it.mediaId == mediaId }?.let { return it }
         if (mediaId.startsWith(MEDIA_ID_PLAYLIST_PREFIX)) {
             return buildPlaylistBrowseItems().firstOrNull { it.mediaId == mediaId }
@@ -926,6 +1049,12 @@ class RadioService : MediaLibraryService() {
     private suspend fun resolveRequestedMediaItems(requested: MediaItem): List<MediaItem> {
         val mediaId = requested.mediaId
         streamLibraryItems.firstOrNull { it.mediaId == mediaId }?.let { return listOf(it) }
+        if (mediaId.startsWith(MEDIA_ID_MIXSHOW_EPISODE_PREFIX)) {
+            return queueStartingFrom(buildMixShowEpisodeItems(), mediaId)
+        }
+        if (mediaId.startsWith(MEDIA_ID_TOP40_TRACK_PREFIX)) {
+            return queueStartingFrom(buildTop40Items(), mediaId)
+        }
         if (mediaId.startsWith(MEDIA_ID_PLAYLIST_PLAY_PREFIX)) {
             return buildPlaylistPlayableQueue(mediaId.removePrefix(MEDIA_ID_PLAYLIST_PLAY_PREFIX))
         }
@@ -995,6 +1124,29 @@ class RadioService : MediaLibraryService() {
             if (haystack.contains(q) || tokens.all { haystack.contains(it) }) out += item
         }
 
+        // Mix Shows / Top 40: both lists are cached, so the search stays fast (DR-3: <= 10 s).
+        if (out.size < SEARCH_RESULT_LIMIT) {
+            val episodes = runCatching { PodcastMainRepository.loadAllCached() }.getOrDefault(emptyList())
+            for (episode in episodes) {
+                if (out.size >= SEARCH_RESULT_LIMIT) break
+                val haystack = normalizeKey(episode.title)
+                if (haystack.isBlank()) continue
+                if (!haystack.contains(q) && !tokens.all { haystack.contains(it) }) continue
+                buildMixShowEpisodeItem(episode)?.let { out += it }
+            }
+        }
+        if (out.size < SEARCH_RESULT_LIMIT) {
+            val index = runCatching { Top40Repository().loadTop40Keys() }.getOrNull()
+                ?: Top40Repository.Top40Index.EMPTY
+            index.entries.forEachIndexed { position, entry ->
+                if (out.size >= SEARCH_RESULT_LIMIT) return@forEachIndexed
+                val haystack = normalizeKey(entry.rawTitle)
+                if (haystack.isBlank()) return@forEachIndexed
+                if (!haystack.contains(q) && !tokens.all { haystack.contains(it) }) return@forEachIndexed
+                buildTop40Item(entry, position)?.let { out += it }
+            }
+        }
+
         if (PlaylistStore.getToken(this)?.isNotBlank() == true) {
             val (playlists, _) = fetchPlaylistsForAuto()
             for (playlist in playlists) {
@@ -1020,6 +1172,14 @@ class RadioService : MediaLibraryService() {
     private suspend fun resolveResumptionQueue(): List<MediaItem> {
         val last = prefs().getString(KEY_LAST_MEDIA_ID, null)?.trim().orEmpty()
         if (last.isBlank()) return emptyList()
+        if (last.startsWith(MEDIA_ID_MIXSHOW_EPISODE_PREFIX)) {
+            val queue = queueStartingFrom(buildMixShowEpisodeItems(), last)
+            if (queue.isNotEmpty()) return queue
+        }
+        if (last.startsWith(MEDIA_ID_TOP40_TRACK_PREFIX)) {
+            val queue = queueStartingFrom(buildTop40Items(), last)
+            if (queue.isNotEmpty()) return queue
+        }
         if (last.startsWith(MEDIA_ID_PLAYLIST_TRACK_PREFIX)) {
             val parts = last.removePrefix(MEDIA_ID_PLAYLIST_TRACK_PREFIX).split("::", limit = 2)
             if (parts.size == 2) {

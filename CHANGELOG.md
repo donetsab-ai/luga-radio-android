@@ -1,3 +1,30 @@
+## [3.29] - 2026-12-25
+
+### Changed (Android Auto / AAOS: the car library now matches the whole app, not just 2 streams)
+The rejection text "Auto App Quality Guidelines: App doesn't perform as expected" is criterion **EP-1**
+("The app must work as expected or described in the app's Google Play Store listing"), so the car experience is
+compared with the app itself. In the car only the two live streams were reachable - Mix Shows / podcasts and the
+Top 40 chart (both public on the phone, no sign-in) were missing.
+
+- **New browsable car sections** (`RadioService.kt`): the library root is now
+  `[Live Radio, Mix Shows, Top 40, Playlists (when signed in)]`:
+  - `mixshows_root` - Mix Shows / podcast episodes from `PodcastMainRepository` (main.txt), newest first, 40 rows;
+  - `top40_root` - the Top 40 chart from `Top40Repository` (feed / base.txt), in chart order;
+  - both are playable leaves (`mixshow_ep::<file>`, `top40_track::<title>`) built with the same URL rules as the
+    phone screens (`mp3_lradio/main/podcast/...`, `mp3_lradio/main/base/<style>/...`);
+  - `onAddMediaItems` / `onPlaybackResumption` build a **queue starting at the selected item** (wrap-around), so
+    Next/Prev and media resumption work in the car for episodes and Top 40 tracks;
+  - `searchLibrary()` (car search box / assistant) also matches episodes and Top 40 titles (cached lists, max 30
+    results) and `playFromSearch` still resolves to the live streams.
+- **Artwork for the new items is resolved lazily** (`ensureArtworkDataForMediaItem()`): the browse rows carry no
+  artwork URI (40+ network look-ups would break the 10 s content-load limit, criterion DR-3); the cover is looked
+  up and embedded as `artworkData` when the item starts playing.
+- Verified on the Android Automotive OS emulator: media app tabs **Live Radio | Mix Shows | Top 40**, the Mix Shows
+  tab lists the real episodes (Paul Oakenfold - Planet Perfecto 842, Fonarev - Digital Emotions 948, ...), Live
+  Radio -> HQ starts playback; the app's own screen also opens fine on the AAOS landscape display (no crash).
+- `AutoBrowseTest` asserts the three public folders; `:app:connectedDebugAndroidTest` green on the AAOS emulator.
+- Version bumped to 3.29 (`versionCode 19`, `versionName` 1.2.7).
+
 ## [3.28] - 2026-12-25
 
 ### Fixed (Google Play, still rejected 25 Dec: "Auto App Quality Guidelines: App doesn't perform as expected" = criterion EP-1)

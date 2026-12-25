@@ -68,6 +68,8 @@ class AutoBrowseTest {
             val rootChildren = childrenResult.value ?: emptyList()
             val rootIds = rootChildren.map { it.mediaId }
             assertTrue("Live Radio folder missing in $rootIds", rootIds.contains("stations_root"))
+            assertTrue("Mix Shows folder missing in $rootIds", rootIds.contains("mixshows_root"))
+            assertTrue("Top 40 folder missing in $rootIds", rootIds.contains("top40_root"))
             assertTrue(
                 "root children must be browsable folders, got $rootIds",
                 rootChildren.all { it.mediaMetadata.isBrowsable == true }

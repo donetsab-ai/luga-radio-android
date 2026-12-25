@@ -70,8 +70,10 @@ namespace = "lradio.app"
         // 18: browsable "Live Radio" folder in the library root (the car media apps build their
         //     tabs from browsable root children - with only playable leaves they showed
         //     "Media isn't available for this list")
-        versionCode = 18
-        versionName = "1.2.6"
+        // 19: the car library also exposes the public Mix Shows and Top 40 sections (EP-1: the car
+        //     experience must match the app / its Play listing)
+        versionCode = 19
+        versionName = "1.2.7"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

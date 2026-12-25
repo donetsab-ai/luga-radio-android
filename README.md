@@ -4,6 +4,11 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.29 (2026-12-25)
+- Car library now covers the whole (public) app, not only the live stream: root = `[Live Radio, Mix Shows, Top 40, Playlists (signed in)]`. Mix Shows (podcast episodes from main.txt, 40 newest) and Top 40 (chart order) are browsable folders with playable leaves; selecting one builds a queue starting at that item (Next/Prev + media resumption work); the car search / assistant also matches episodes and Top 40 titles; covers are resolved lazily when playback starts (keeps the browse list under the 10 s DR-3 limit).
+- Verified on the AAOS emulator: tabs Live Radio | Mix Shows | Top 40, real episodes listed, HQ plays; app's own screen opens fine on the landscape display.
+- Version bumped to 3.29 (`versionCode 19`, `versionName` 1.2.7).
+
 ## Version 3.28 (2026-12-25)
 - Root cause of the repeated "Auto App Quality Guidelines: App doesn't perform as expected" (EP-1): the media library root had only **playable** children (the two streams), and the car media apps build their tabs from **browsable** root children - on the Android Automotive OS emulator `Lugaradio` was listed but showed "Media isn't available for this list" (no browsable child left after filtering). New browsable folder `stations_root` ("Live Radio") now holds HQ/LQ; root = [Live Radio, Playlists]. Verified on the AAOS emulator: Live Radio tab -> Luga Radio — HQ/LQ -> tap plays (state PLAYING) and Now Playing shows the live track.
 - The car "Like" custom action no longer shows the bare likes count ("0") as its display name - now "Like" / "Like <n>".
