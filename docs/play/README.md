@@ -1,4 +1,43 @@
-# Google Play — Android Automotive OS assets and listing check (EP-4)
+# Google Play — release checklist (v1.2.9 / versionCode 21) and Android Automotive OS assets (EP-4)
+
+## 0. Publish versionCode 21 (what to click)
+
+1. **Build the signed bundle.**
+   - Either in Android Studio: *Build -> Generate Signed App Bundle / APK -> Android App Bundle ->
+     release*, keystore `DJ_Grom_CY` (the upload key already registered in Play).
+   - Or with Gradle: create `keystore.properties` in the project root (git-ignored):
+     ```properties
+     storeFile=C:/path/to/DJ_Grom_CY.jks
+     storePassword=...
+     keyAlias=...
+     keyPassword=...
+     ```
+     then `gradlew :app:bundleRelease` -> `app/build/outputs/bundle/release/app-release.aab`
+     (signed automatically when the file exists; without it the bundle is unsigned).
+   - Check the version: the bundle must be **versionCode 21 / versionName 1.2.9**.
+2. **Play Console -> Release -> Production -> Create new release**:
+   - upload the AAB;
+   - **What's new** — paste `docs/play/whats_new_v21_ru.txt`;
+   - if the old build is still listed, move it to **"Not included"**;
+   - *Review release -> Start rollout to Production*.
+3. **Repeat the same for every track you use** (Closed testing, Open testing, Internal testing) —
+   Play asks for the compliant bundle on all tracks; the non-compliant version must be "Not included".
+4. **Store listing** (Play Console -> Grow users -> Store presence -> Main store listing):
+   - **Description** — paste `docs/play/listing_description_ru.txt` (the current text plus the
+     "В Android Auto и Android Automotive" block, so the listing matches what the car offers - EP-1);
+   - **Graphics -> Android Automotive OS** — upload the four screenshots from `docs/play/aaos/`
+     (`landscape_1_browse.png`, `landscape_2_now_playing.png`, `portrait_1_browse.png`,
+     `portrait_2_now_playing.png`) - EP-4;
+   - Save, then "Send for review" if Play asks.
+
+If the update is rejected again, open the "Подробнее" page of the Auto App Quality issue and send the
+exact wording: it tells which criterion failed (it now said "unable to play the audio content in the
+Android Auto environment" - addressed in 3.27-3.30).
+
+---
+
+# Android Automotive OS assets (EP-4)
+
 
 Criterion **EP-4** (Car app quality, "Car ready" tier):
 *"Android Automotive OS only: The app listing on Google Play Store must include screenshots for the

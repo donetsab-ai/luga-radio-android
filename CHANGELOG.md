@@ -21,6 +21,13 @@
   `docs/play/README.md` lists the upload path, the required resolutions and a "listing vs car" feature table
   (the Play description promises live stream, mix shows, Top 40, podcasts, chat and playlists: the first four
   are in the car now, playlists after sign-in, chat is phone-only - a one-line listing addition is suggested).
+- **Play release kit** (`docs/play/`): `README.md` with the publish checklist (upload the AAB to every track,
+  old build -> "Not included", AAOS screenshots, description), `listing_description_ru.txt` (current Play
+  description + the "В Android Auto и Android Automotive" block) and `whats_new_v21_ru.txt` for the release notes.
+- **Optional release signing from `keystore.properties`** (`app/build.gradle.kts`, git-ignored): when the file
+  exists (`storeFile/storePassword/keyAlias/keyPassword`, e.g. the `DJ_Grom_CY` upload key) `bundleRelease`
+  signs the bundle; without it the bundle stays unsigned (sign it in Android Studio). Verified with a temporary
+  keystore: the AAB then contains `META-INF/*.RSA|SF`; without the file the build still succeeds.
 - Version bumped to 3.31 (`versionCode 21`, `versionName` 1.2.9).
 
 ## [3.30] - 2026-12-25

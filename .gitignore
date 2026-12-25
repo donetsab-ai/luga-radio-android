@@ -15,6 +15,8 @@ captures/
 
 # Local machine config (SDK path, etc.)
 local.properties
+# Release signing key passwords (see docs/play/README.md)
+keystore.properties
 
 # OS / editors / temp
 .DS_Store

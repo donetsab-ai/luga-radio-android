@@ -1,0 +1,4 @@
+• Android Auto и Android Automotive: исправлено воспроизведение прямого эфира, в машине появились Mix Shows и Top 40
+• Поиск и голосовые команды в машине («play … on Luga Radio»)
+• Резервный HTTPS-поток, если основной адрес недоступен
+• Скриншоты для Android Automotive OS

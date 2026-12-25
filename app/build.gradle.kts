@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -7,7 +8,33 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Optional release signing: create `keystore.properties` in the project root (it is git-ignored)
+//   storeFile=/absolute/or/relative/path/DJ_Grom_CY.jks
+//   storePassword=...
+//   keyAlias=...
+//   keyPassword=...
+// Without the file `bundleRelease` produces an unsigned bundle (sign it in Android Studio instead).
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use { stream -> load(stream) }
+    }
+}
+val hasReleaseKeystore = keystorePropertiesFile.exists() &&
+    !keystoreProperties.getProperty("storeFile").isNullOrBlank()
+
 android {
+
+    signingConfigs {
+        if (hasReleaseKeystore) {
+            create("release") {
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
     
     
     buildTypes {
@@ -18,6 +45,8 @@ android {
         }
         getByName("release") {
             isJniDebuggable = false
+            // Signs the AAB/APK with the upload key when keystore.properties is present.
+            if (hasReleaseKeystore) signingConfig = signingConfigs.getByName("release")
             // Google Play "DEX optimisation" was reported as "Low" (0% obfuscation, no R8
             // metadata, 55.7 MB uncompressed DEX): the release build shipped unminified code with
             // every unused material-icons-extended / media3 class included. R8 code shrinking +
