@@ -18,6 +18,7 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Metadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.extractor.metadata.icy.IcyInfo
@@ -149,6 +150,19 @@ class RadioService : MediaLibraryService() {
         private const val MIXSHOWS_LIST_LIMIT = 40
         private const val SEARCH_RESULT_LIMIT = 30
 
+        // Live streams. The plain-HTTP Shoutcast ports are the primary source (they also work on old
+        // devices whose trust store does not validate the Let's Encrypt chain of the HTTPS endpoint);
+        // the HTTPS 8443 endpoint is what the site's own player uses and is the fallback when the
+        // Shoutcast ports are blocked by the network (see onPlayerError -> fall back to the next URL).
+        val STREAM_HQ_URLS = listOf(
+            "http://91.200.41.23:8000/192.mp3",
+            "https://91.200.41.23:8443/192/stream"
+        )
+        val STREAM_LQ_URLS = listOf(
+            "http://91.200.41.23:8002/128.mp3",
+            "https://91.200.41.23:8443/128/stream"
+        )
+
         private const val MEDIA_ID_STATIONS_ROOT = "stations_root"
         private const val MEDIA_ID_MIXSHOWS_ROOT = "mixshows_root"
         private const val MEDIA_ID_MIXSHOW_EPISODE_PREFIX = "mixshow_ep::"
@@ -279,7 +293,7 @@ class RadioService : MediaLibraryService() {
         listOf(
             MediaItem.Builder()
                 .setMediaId("stream_hq")
-                .setUri("http://91.200.41.23:8000/192.mp3")
+                .setUri(STREAM_HQ_URLS.first())
                 .setMediaMetadata(
                     MediaMetadata.Builder()
                         .setTitle("Luga Radio — HQ")
@@ -291,7 +305,7 @@ class RadioService : MediaLibraryService() {
                 .build(),
             MediaItem.Builder()
                 .setMediaId("stream_lq")
-                .setUri("http://91.200.41.23:8002/128.mp3")
+                .setUri(STREAM_LQ_URLS.first())
                 .setMediaMetadata(
                     MediaMetadata.Builder()
                         .setTitle("Luga Radio — LQ")
@@ -766,6 +780,12 @@ class RadioService : MediaLibraryService() {
                         }
                     }
                 }
+            }
+
+            override fun onPlayerError(error: PlaybackException) {
+                // A blocked Shoutcast port / broken HTTPS chain must not leave the car with silence:
+                // retry the live stream on its next URL (see STREAM_*_URLS).
+                if (tryFallbackStreamUrl(error)) return
             }
         })
 
@@ -1980,8 +2000,9 @@ private fun isPodcastOrMixshowUri(uri: String): Boolean {
 }
 
 private fun isLiveStreamUri(uri: String): Boolean {
-    // Live stream endpoints (HQ/LQ)
-    return uri.contains("91.200.41.23:8000") || uri.contains("91.200.41.23:8002")
+    // Live stream endpoints (HQ/LQ): Shoutcast ports and the HTTPS fallback of the web player.
+    return uri.contains("91.200.41.23:8000") || uri.contains("91.200.41.23:8002") ||
+        uri.contains("91.200.41.23:8443/192/") || uri.contains("91.200.41.23:8443/128/")
 }
 
 private fun shouldDisplayTrack(title: String): Boolean {
@@ -2066,6 +2087,31 @@ private fun shouldDisplayTrack(title: String): Boolean {
                 liveArtworkRefreshInFlightKey = null
             }
         }
+    }
+
+    /**
+     * Retries the current live stream on its next URL when playback fails (e.g. a network that
+     * blocks the Shoutcast ports 8000/8002, or a TLS problem on the HTTPS mirror). Keeps the car
+     * from sitting in silence: Android Auto review requires the app to be able to play the radio.
+     */
+    private fun tryFallbackStreamUrl(error: PlaybackException): Boolean {
+        val current = player.currentMediaItem ?: return false
+        val currentUrl = current.localConfiguration?.uri?.toString().orEmpty()
+        if (!isLiveStreamUri(currentUrl)) return false
+        val isLq = currentUrl.contains(":8002") || currentUrl.contains("/128/")
+        val urls = if (isLq) STREAM_LQ_URLS else STREAM_HQ_URLS
+        val position = urls.indexOfFirst { it == currentUrl }
+        if (position < 0 || position + 1 >= urls.size) return false
+        val nextUrl = urls[position + 1]
+        Log.w(TAG, "stream error (${error.errorCodeName}), retrying on $nextUrl")
+        return runCatching {
+            val wasPlaying = player.playWhenReady
+            val updated = current.buildUpon().setUri(nextUrl).build()
+            player.replaceMediaItem(player.currentMediaItemIndex, updated)
+            player.prepare()
+            if (wasPlaying) player.play()
+            true
+        }.getOrDefault(false)
     }
 
     private fun updateNowPlayingMetadata(trackTitle: String, artwork: Bitmap?) {

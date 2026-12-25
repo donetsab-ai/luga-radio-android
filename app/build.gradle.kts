@@ -72,8 +72,9 @@ namespace = "lradio.app"
         //     "Media isn't available for this list")
         // 19: the car library also exposes the public Mix Shows and Top 40 sections (EP-1: the car
         //     experience must match the app / its Play listing)
-        versionCode = 19
-        versionName = "1.2.7"
+        // 20: live stream URL fallback (Shoutcast port blocked -> HTTPS 8443 endpoint of the site)
+        versionCode = 20
+        versionName = "1.2.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

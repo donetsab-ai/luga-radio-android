@@ -4,6 +4,11 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.30 (2026-12-25)
+- Streams now fall back to the HTTPS endpoint the site's own player uses: `STREAM_HQ_URLS` / `STREAM_LQ_URLS` = `[http://91.200.41.23:8000/192.mp3, https://91.200.41.23:8443/192/stream]` (and `:8002/128.mp3` -> `:8443/128/stream`); `onPlayerError` retries on the next URL, `isLiveStreamUri` accepts both forms (metadata/artwork keep working).
+- Checked the R8 release APK in the AAOS media app: Live Radio -> HQ -> Now Playing shows the live track, session PLAYING (the shipped obfuscated build plays the radio).
+- Version bumped to 3.30 (`versionCode 20`, `versionName` 1.2.8).
+
 ## Version 3.29 (2026-12-25)
 - Car library now covers the whole (public) app, not only the live stream: root = `[Live Radio, Mix Shows, Top 40, Playlists (signed in)]`. Mix Shows (podcast episodes from main.txt, 40 newest) and Top 40 (chart order) are browsable folders with playable leaves; selecting one builds a queue starting at that item (Next/Prev + media resumption work); the car search / assistant also matches episodes and Top 40 titles; covers are resolved lazily when playback starts (keeps the browse list under the 10 s DR-3 limit).
 - Verified on the AAOS emulator: tabs Live Radio | Mix Shows | Top 40, real episodes listed, HQ plays; app's own screen opens fine on the landscape display.

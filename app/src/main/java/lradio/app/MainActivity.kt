@@ -722,8 +722,9 @@ var mainRefreshToken by remember { mutableStateOf(0) }
     }
 
     fun isLiveStreamUri(uri: String): Boolean {
-        // Live stream endpoints (HQ/LQ)
-        return uri.contains("91.200.41.23:8000") || uri.contains("91.200.41.23:8002")
+        // Live stream endpoints (HQ/LQ): Shoutcast ports and the HTTPS fallback of the web player.
+        return uri.contains("91.200.41.23:8000") || uri.contains("91.200.41.23:8002") ||
+            uri.contains("91.200.41.23:8443/192/") || uri.contains("91.200.41.23:8443/128/")
     }
 
     fun buildDisplayTitle(item: MediaItem?): String {

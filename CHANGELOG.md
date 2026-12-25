@@ -1,3 +1,23 @@
+## [3.30] - 2026-12-25
+
+### Fixed (Play Console detail for the Auto rejection: "your app is unable to play the audio content in the Android Auto environment… make sure your app is able to play the radio")
+- **Live stream URL fallback** (`RadioService.kt`): the streams were only reachable on the Shoutcast ports
+  (`http://91.200.41.23:8000/192.mp3`, `:8002/128.mp3`); if that port is blocked by the network, or TLS/host
+  validation fails, the car sat in silence. `STREAM_HQ_URLS` / `STREAM_LQ_URLS` now hold
+  `[Shoutcast 8000/8002, https://91.200.41.23:8443/192|128/stream]` - the HTTPS endpoint the site's own player
+  uses (Let's Encrypt certificate with `IP Address=91.200.41.23` in the SAN, verified) - and
+  `onPlayerError -> tryFallbackStreamUrl()` retries the live stream on the next URL keeping the play state.
+  `isLiveStreamUri()` (RadioService + MainActivity) recognises the 8443 URLs as live streams too, so the
+  now-playing metadata/artwork polling keeps working on the fallback.
+- Verified that the **R8-minified release APK** (what Play actually ships) plays in the car UI: installed the
+  release build on the Android Automotive OS emulator, opened the system media app: tabs
+  **Live Radio | Mix Shows | Top 40**, Live Radio -> **Luga Radio — HQ** -> Now Playing shows the live track
+  (`Ottagon feat Lake silver - What the future holds`), session `package=lradio.app` in `PLAYING`.
+- Note: the previous fixes are part of the same story - v3.28 made the root browsable (the car media app showed
+  "Media isn't available for this list"), v3.29 added Mix Shows / Top 40, v3.27 added play-without-item
+  resumption (`play()` on an empty queue -> HQ stream, which Media3 routes through `onPlaybackResumption`).
+- Version bumped to 3.30 (`versionCode 20`, `versionName` 1.2.8).
+
 ## [3.29] - 2026-12-25
 
 ### Changed (Android Auto / AAOS: the car library now matches the whole app, not just 2 streams)
