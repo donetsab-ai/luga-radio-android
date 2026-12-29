@@ -715,7 +715,7 @@ todayMixShowModels = all.mapNotNull { e ->
             return@LaunchedEffect
         }
 
-        // 1) standard sources (show artwork + iTunes), 2) our server cover database, 3) default picture.
+        // 1) site cover database, 2) internet (show artwork + iTunes), 3) default picture (placeholder).
         // Results are buffered in memory (CoverRepository.resolveCached) — one request per track/session.
         val found = runCatching {
             CoverRepository.resolveCached(context, effectiveTrackTitle, nowArtist, nowTitle)
@@ -1517,7 +1517,7 @@ private fun PlayedTrackRow(
             return@LaunchedEffect
         }
         if (!coverChecked) {
-            // 1) standard sources (show artwork + iTunes) → 2) server cover DB → 3) default picture.
+            // 1) site cover database → 2) internet (show artwork + iTunes) → 3) default picture.
             // Everything is buffered in memory (incl. "no cover") so the list never spams the network.
             val found = runCatching {
                 CoverRepository.resolveCached(context, catalogName, item.artist, item.title)

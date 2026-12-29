@@ -100,7 +100,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import lradio.app.network.TrackBaseRepository
-import lradio.app.network.ArtworkRepository
+import lradio.app.network.CoverRepository
 import lradio.app.network.AirBaseShowRepository
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -901,10 +901,10 @@ private fun PlaylistDetailsView(
         currentTitle = t
 
         // Artwork: when offline, do not attempt remote lookup; rely on disk cache only.
+        // Order: site cover database → internet (show artwork + iTunes) → null (placeholder).
         currentArtworkUrl = if (isOnline) {
             runCatching {
-                ArtworkRepository.findArtworkUrlHighRes(a, t)
-                    ?: ArtworkRepository.findArtworkUrl(a, t)
+                CoverRepository.resolveCached(context, raw, a, t)
             }.getOrNull()
         } else null
         currentArtworkLocalUri = null
@@ -1114,8 +1114,8 @@ private fun PlaylistDetailsView(
                         mdBuilder.setArtworkUri(selLocalArt)
                     } else {
                         val artUrl = runCatching {
-                            ArtworkRepository.findArtworkUrlHighRes(a, t)
-                                ?: ArtworkRepository.findArtworkUrl(a, t)
+                            // Site cover database → internet (show artwork + iTunes) → null.
+                            CoverRepository.resolveCached(context, name, a, t)
                         }.getOrNull()?.trim().orEmpty()
 
                         if (artUrl.isNotBlank()) {
@@ -1650,10 +1650,12 @@ IconButton(onClick = {
                 if (!isOnline) return@LaunchedEffect
                 if (thumbLocalUri == null && thumbRemoteUrl == null) {
                     val found = if (isMixShows) {
+                        // MixShows: the site show cover first, then the cover database / iTunes.
                         AirBaseShowRepository.findShowArtworkUrlByTrackTitle(displayName)
+                            ?: CoverRepository.resolveCached(context, displayName, rowArtist, rowTitle)
                     } else {
-                        ArtworkRepository.findArtworkUrlHighRes(rowArtist, rowTitle)
-                            ?: ArtworkRepository.findArtworkUrl(rowArtist, rowTitle)
+                        // Site cover database → internet (show artwork + iTunes) → null (placeholder).
+                        CoverRepository.resolveCached(context, displayName, rowArtist, rowTitle)
                     }
                     thumbRemoteUrl = found
                     if (!found.isNullOrBlank()) {

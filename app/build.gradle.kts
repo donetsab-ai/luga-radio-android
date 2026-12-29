@@ -108,8 +108,9 @@ namespace = "lradio.app"
         //     the Android Auto environment")
         // 23: Mix Shows / Podcasts like the site (only mixes with a file; archived ones hidden),
         //     Podcast item in the menu, admin "Update Base" / "Update podcast"
-        versionCode = 23
-        versionName = "1.3.1"
+        // 24: cover priority - site cover database first, then internet (iTunes/Deezer), then placeholder
+        versionCode = 24
+        versionName = "1.3.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

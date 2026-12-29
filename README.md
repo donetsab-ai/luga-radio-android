@@ -4,6 +4,10 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.34 (2026-12-29)
+- Cover priority: site cover database (`track_covers.php`, 747 covers) FIRST → internet (show covers → iTunes → Deezer) → placeholder (station logo). All lookups (Main, Top 40, My Playlists, car/RadioService) now go through `CoverRepository`; Deezer added as a second online source. New instrumented test `CoverPriorityTest`.
+- Version bumped to 3.34 (`versionCode 24`, `versionName` 1.3.2).
+
 ## Version 3.33 (2026-12-29)
 - Mix Shows / Podcasts like the site: `main.txt` col4 `removed` mixes (file deleted, kept for likes) are hidden — `Episode.removed`, `loadVisibleCached()`, footnote "N archived mixes hidden (file removed)…", show total likes still include them; car "Mix Shows" list/search filtered too. Added the missing **Podcast** entry to the app menu (`?page=podcasts` deep link opens it).
 - Admin: added the two missing site sections — **Update Base** (`scan_tracks`) and **Update podcast** (`scan_podcasts`) with confirmation, result message and "Marked inactive" list; podcast rescan drops the cached main.txt.

@@ -46,7 +46,7 @@ import kotlinx.coroutines.withContext
 import lradio.app.R
 import java.util.Locale
 import lradio.app.network.Top40Repository
-import lradio.app.network.ArtworkRepository
+import lradio.app.network.CoverRepository
 import lradio.app.network.TrackBaseRepository
 import org.json.JSONObject
 import java.io.File
@@ -226,7 +226,8 @@ private fun Top40PlayedTrackRow(
 
     LaunchedEffect(key) {
         if (searchedArtUrl == null) {
-            val found = ArtworkRepository.findArtworkUrl(item.artist, item.title)
+            // Site cover database → internet (show artwork + iTunes) → null (placeholder).
+            val found = CoverRepository.resolveCached(context, "${item.artist} - ${item.title}", item.artist, item.title)
             onArtworkCached(key, found)
             searchedArtUrl = found
         }
@@ -242,7 +243,9 @@ private fun Top40PlayedTrackRow(
     // When the row is expanded, try to load a higher-resolution cover.
     LaunchedEffect(menuExpanded, key) {
         if (menuExpanded && expandedArtUrl == null) {
-            expandedArtUrl = ArtworkRepository.findArtworkUrlHighRes(item.artist, item.title)
+            // Same priority as the row cover (site database → internet); resolveCached already
+            // returns the high-resolution URL variant.
+            expandedArtUrl = CoverRepository.resolveCached(context, "${item.artist} - ${item.title}", item.artist, item.title)
         }
         val hi = expandedArtUrl?.trim().orEmpty()
         if (menuExpanded && hi.isNotBlank()) {

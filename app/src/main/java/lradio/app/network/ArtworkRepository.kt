@@ -10,10 +10,11 @@ import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 /**
- * Shared artwork lookup used across screens.
- * Logic matches "Now Playing":
- * 1) Try AirBase mixshow artwork
- * 2) Fallback to iTunes Search
+ * Shared artwork lookup used across screens (the "internet" step of CoverRepository):
+ * 1) AirBase mixshow artwork (the site's img/shows/<author>.jpg covers)
+ * 2) iTunes Search
+ * 3) Deezer Search (second online source, like the site admin cover finder)
+ * The site's own cover database (track_covers.php) is checked BEFORE this by CoverRepository.
  */
 object ArtworkRepository {
 
@@ -38,6 +39,10 @@ object ArtworkRepository {
             //    (the URL is buffered in the session cover cache, so we want good quality once and for all).
             val itunes = fetchArtworkFromITunes(query)?.let { upgradeITunesArtworkUrl(it, 600) }
             if (!itunes.isNullOrBlank()) return itunes
+
+            // 3) Deezer fallback (second online source).
+            val deezer = fetchArtworkFromDeezer(query)
+            if (!deezer.isNullOrBlank()) return deezer
         }
         return null
     }
@@ -74,6 +79,10 @@ object ArtworkRepository {
             // 2) iTunes fallback (upgrade URL)
             val itunes = fetchArtworkFromITunes(query)?.let { upgradeITunesArtworkUrl(it, 1200) }
             if (!itunes.isNullOrBlank()) return itunes
+
+            // 3) Deezer fallback (cover_xl is 1000 px, so no upgrade needed).
+            val deezer = fetchArtworkFromDeezer(query)
+            if (!deezer.isNullOrBlank()) return deezer
         }
         return null
     }
@@ -113,6 +122,39 @@ object ArtworkRepository {
             // Android 5.x can fail here due to TLS / cipher / certificate-chain issues.
             // We intentionally log the root cause so it can be diagnosed from Logcat.
             Log.w(TAG, "iTunes artwork lookup failed for: '$queryRaw'", t)
+            null
+        }
+    }
+
+    /** Deezer Search API (no key needed): album.cover_xl (1000 px) / cover_big (500 px). */
+    private suspend fun fetchArtworkFromDeezer(queryRaw: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val query = queryRaw.trim()
+            if (query.isBlank()) return@withContext null
+
+            val term = URLEncoder.encode(query, StandardCharsets.UTF_8.toString())
+            val url = URL("https://api.deezer.com/search?q=$term&limit=1")
+
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 5000
+                readTimeout = 5000
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                setRequestProperty("Accept", "application/json")
+            }
+
+            if (conn.responseCode != 200) return@withContext null
+
+            val body = conn.inputStream.use { it.bufferedReader().readText() }
+            val json = JSONObject(body)
+            val data = json.optJSONArray("data") ?: return@withContext null
+            val first = data.optJSONObject(0) ?: return@withContext null
+            val album = first.optJSONObject("album")
+            album?.optString("cover_xl")?.takeIf { it.isNotBlank() }
+                ?: album?.optString("cover_big")?.takeIf { it.isNotBlank() }
+                ?: first.optString("picture_xl").takeIf { it.isNotBlank() }
+        } catch (t: Throwable) {
+            Log.w(TAG, "Deezer artwork lookup failed for: '$queryRaw'", t)
             null
         }
     }

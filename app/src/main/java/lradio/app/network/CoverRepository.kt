@@ -3,9 +3,11 @@ package lradio.app.network
 import android.content.Context
 
 /**
- * Track cover priority (site 7.20):
- *   1) admin-uploaded / approved local cover (data/covers manifest via track_covers.php)
- *   2) online artwork lookup (iTunes / show artwork) through ArtworkRepository
+ * Track cover priority:
+ *   1) the site's cover database - admin-uploaded / approved covers (data/covers manifest via
+ *      track_covers.php),
+ *   2) online artwork lookup (show artwork + iTunes) through ArtworkRepository,
+ *   3) nothing -> null, the UI / notification shows its placeholder (station logo).
  */
 object CoverRepository {
     @Volatile private var manifest: Map<String, String> = emptyMap()
@@ -57,31 +59,35 @@ object CoverRepository {
     fun coverForTrackName(name: String): String? = manifest[normalizeKey(name)]
 
     /**
-     * Resolve a cover URL: standard sources first (show artwork + iTunes through ArtworkRepository),
-     * then the server cover database (track_covers.php manifest) as a fallback, then null so the UI
-     * shows the default picture.
+     * Resolve a cover URL: the site's cover database first (an approved cover always wins), then the
+     * online lookup (show artwork + iTunes through ArtworkRepository), then null so the UI shows the
+     * default picture.
      */
     suspend fun resolve(context: Context, trackName: String, artist: String = "", title: String = ""): String? {
-        if (artist.isNotBlank() || title.isNotBlank()) {
-            // High-resolution lookup (iTunes URL upgraded to 1200 px) — the result is buffered in the
-            // session cover cache and reused by the main cover, Track page and the Tracks played list.
-            val url = runCatching { ArtworkRepository.findArtworkUrlHighRes(artist, title) }.getOrNull()
-                ?: runCatching { ArtworkRepository.findArtworkUrl(artist, title) }.getOrNull()
-            if (!url.isNullOrBlank()) return url
-            // (findArtworkUrl is a no-op duplicate only when HighRes failed before iTunes; kept as a safety net.)
-        }
-        loadManifest(context)
+        // 1) Site cover database (track_covers.php manifest). loadManifest() is cached for
+        //    MANIFEST_TTL_MS and keeps the last good manifest when the request fails.
+        runCatching { loadManifest(context) }
         coverForTrackName(trackName)?.let { return it }
         if (artist.isNotBlank() || title.isNotBlank()) {
             coverForTrackName("$artist - $title")?.let { return it }
         }
+
+        // 2) Internet lookup (high resolution: iTunes URLs are upgraded to 1200 px).
+        if (artist.isNotBlank() || title.isNotBlank()) {
+            runCatching { ArtworkRepository.findArtworkUrlHighRes(artist, title) }
+                .getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+            runCatching { ArtworkRepository.findArtworkUrl(artist, title) }
+                .getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
+        }
+
+        // 3) Nothing found -> null: callers show the placeholder (station logo).
         return null
     }
 
     /**
      * Buffered cover lookup for the main page: the result (including "no cover") is stored in an
      * in-memory map for the whole session, so the list never re-queries the internet for the same
-     * track again. Order: standard sources → server cover database → null (default picture).
+     * track again. Order: site cover database → internet (show artwork + iTunes) → null (placeholder).
      */
     suspend fun resolveCached(context: Context, trackName: String, artist: String = "", title: String = ""): String? {
         val key = normalizeKey(trackName).ifBlank { normalizeKey("$artist - $title") }

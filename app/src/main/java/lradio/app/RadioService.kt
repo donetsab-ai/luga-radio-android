@@ -43,8 +43,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.cancel
-import lradio.app.network.ArtworkRepository
 import lradio.app.network.AirBaseShowRepository
+import lradio.app.network.CoverRepository
 import lradio.app.network.PodcastMainRepository
 import lradio.app.network.Top40Repository
 import lradio.app.network.TrackBaseRepository
@@ -1441,16 +1441,15 @@ class RadioService : MediaLibraryService() {
         artist: String,
         title: String
     ): String? {
+        // 1) MixShows: the site show cover (img/shows/<author>.jpg) first.
         if (isMixShows) {
-            return runCatching {
-                AirBaseShowRepository.findShowArtworkUrlByTrackTitle(rawName)
-                    ?: ArtworkRepository.findArtworkUrlHighRes(artist, title)
-                    ?: ArtworkRepository.findArtworkUrl(artist, title)
-            }.getOrNull()
+            runCatching { AirBaseShowRepository.findShowArtworkUrlByTrackTitle(rawName) }
+                .getOrNull()?.takeIf { it.isNotBlank() }?.let { return it }
         }
+        // 2) Site cover database, 3) internet (show artwork + iTunes), 4) null -> station logo.
+        val trackName = rawName.ifBlank { listOf(artist, title).filter { it.isNotBlank() }.joinToString(" - ") }
         return runCatching {
-            ArtworkRepository.findArtworkUrlHighRes(artist, title)
-                ?: ArtworkRepository.findArtworkUrl(artist, title)
+            CoverRepository.resolveCached(this, trackName, artist, title)
         }.getOrNull()
     }
 
@@ -2173,8 +2172,8 @@ private fun shouldDisplayTrack(title: String): Boolean {
             val (artist, title) = splitArtistTitle(trackTitle)
 
             val artworkUrl = runCatching {
-                ArtworkRepository.findArtworkUrlHighRes(artist, title)
-                    ?: ArtworkRepository.findArtworkUrl(artist, title)
+                // Site cover database → internet (show artwork + iTunes) → null (station logo).
+                CoverRepository.resolveCached(this, trackTitle, artist, title)
             }.getOrNull()
             liveNowKey = nowKey
             liveArtworkUrl = artworkUrl

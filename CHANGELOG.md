@@ -1,3 +1,22 @@
+## [3.34] - 2026-12-29
+
+### Changed (track covers: site database first, then internet, then placeholder)
+- **Cover priority reordered** (`CoverRepository.resolve()`): the site's cover database
+  (`track_covers.php` manifest - 747 admin-uploaded/approved covers served from `/img/covers/<hash>.jpg`) is now
+  checked **first**; only when it has no entry the online lookup runs (AirBase show covers → iTunes → Deezer);
+  if nothing is found the caller keeps its placeholder (station logo in the UI and in the car notification).
+  Before, iTunes was queried first and the site database was only a fallback.
+- **Every cover lookup goes through `CoverRepository`** (site DB → internet → null): `MyPlaylistScreen`
+  (currently playing cover, queue item artwork, playlist rows), `Top40Screen` (row + expanded cover) and
+  `RadioService` (car episode/playlist artwork + the live now-playing artwork) called ArtworkRepository/iTunes
+  directly before.
+- **Second online source** (`ArtworkRepository`): Deezer Search API (`album.cover_xl`, 1000 px) as a fallback
+  after iTunes - the same set the site's admin cover finder uses (iTunes / Deezer / Cover Art Archive).
+- new instrumented test `CoverPriorityTest`: a track from the site database must resolve to that exact site
+  cover URL (not to an iTunes one).
+- Verified: `:app:connectedDebugAndroidTest` OK (3 tests: AutoBrowse, AutoLegacyBrowse, CoverPriority).
+- Version bumped to 3.34 (`versionCode 24`, `versionName` 1.3.2).
+
 ## [3.33] - 2026-12-29
 
 ### Fixed (Mix Shows / Podcasts parity with the site: only mixes whose file still exists are listed)
