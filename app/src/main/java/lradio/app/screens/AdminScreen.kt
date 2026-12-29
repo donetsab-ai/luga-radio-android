@@ -445,7 +445,7 @@ private fun AdminUsersSection(token: String, currentUsername: String?) {
                     if (lastLogin.isNotBlank()) "Last login: $lastLogin" else ""
                 ).filter { it.isNotBlank() }.joinToString(" \u00B7 ")
                 AdminRow(
-                    title = if (level == 1) "$name  (admin)" else if (level == 2) "$name  (pro)" else name,
+                    title = name + lradio.app.auth.UserLevels.adminSuffix(level),
                     subtitle = subtitle,
                     leading = { AdminUserAvatar(name = name, size = 34.dp, version = avatarVersion) },
                     onClick = {

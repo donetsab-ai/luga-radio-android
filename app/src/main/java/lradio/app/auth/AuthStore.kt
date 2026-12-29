@@ -16,7 +16,7 @@ object AuthStore {
     fun load(context: Context): UserSession? {
         val sp = context.getSharedPreferences(PREF, Context.MODE_PRIVATE)
         val u = sp.getString(KEY_USERNAME, null) ?: return null
-        val t = sp.getInt(KEY_TYPE, 3)
+        val t = sp.getInt(KEY_TYPE, UserLevels.USER)
         val e = sp.getString(KEY_EMAIL, "") ?: ""
         val c = sp.getString(KEY_COUNTRY, "") ?: ""
         val reg = if (sp.contains(KEY_REGISTERED_AT)) sp.getLong(KEY_REGISTERED_AT, 0L) else null

@@ -1,8 +1,12 @@
-## Version 3.26 (2026-12-20)
+ите## Version 3.26 (2026-12-20)
 - R8 is on for release (`isMinifyEnabled` + `isShrinkResources`, new `app/proguard-rules.pro`): DEX 55.7 MB -> 4.73 MB, `app-release.aab` 8.6 MB, 0% obfuscation -> renamed classes, R8 metadata present (`mapping.txt`). Keep rules: `@JavascriptInterface` methods of the Google Sign-In bridge, `RadioService`; the `DynamicsProcessing` reflection targets framework classes.
 - App Links: `android:autoVerify="true"` on the `lradio.in/new/index.php` intent filter + `server/.well-known/assetlinks.json` (release key `A3:34:32:B6:…:84:DC`, debug key `99:AB:DA:…:5B:0D`) and `server/.well-known/.htaccess` (`RewriteEngine Off`, `ForceType application/json`) to be uploaded to `https://lradio.in/.well-known/assetlinks.json`; add the Play **app signing key** SHA-256 there as well if Play App Signing uses a Google-generated key.
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
+
+## Version 3.35 (2026-12-29)
+- "Resident DJ" access level (3) like the site: `auth/UserLevels.kt` (0 User, 1 Admin, 2 Pro, 3 Resident DJ); 4 chips in the admin user dialog, `(resident dj)` suffix in the users list, "Role: …" line on the account page, level refreshed from the site DB on every account visit (no re-login needed), unknown/missing level defaults to User. Test `UserLevelsTest`.
+- Version bumped to 3.35 (`versionCode 25`, `versionName` 1.3.3).
 
 ## Version 3.34 (2026-12-29)
 - Cover priority: site cover database (`track_covers.php`, 747 covers) FIRST → internet (show covers → iTunes → Deezer) → placeholder (station logo). All lookups (Main, Top 40, My Playlists, car/RadioService) now go through `CoverRepository`; Deezer added as a second online source. New instrumented test `CoverPriorityTest`.

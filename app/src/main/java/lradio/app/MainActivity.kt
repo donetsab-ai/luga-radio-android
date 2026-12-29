@@ -1163,7 +1163,11 @@ eqEnabled = eqEnabled,
                         session = userSession,
                         onSessionChanged = {
                             userSession = it
-                            if (it != null) lastRegisteredUsername = null
+                            if (it != null) {
+                                lastRegisteredUsername = null
+                                // Persist refreshed meta / access level (Pro, Resident DJ, Admin...)
+                                AuthStore.save(context, it)
+                            }
                         },
                         prefillUsername = lastRegisteredUsername,
                         onRegisterUser = { current = Screen.RegisterUser },

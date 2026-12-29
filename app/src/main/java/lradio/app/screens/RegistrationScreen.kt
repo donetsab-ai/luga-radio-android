@@ -77,21 +77,19 @@ fun RegistrationScreen(
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val scrollState = rememberRememberedScrollState(rememberScrollMemory("page.registration"))
 
-    // Ensure we have registration date even for sessions loaded from cache (older versions).
+    // Refresh the account meta (registration date, country, access level) from the site DB on
+    // every visit to the account page - so a level changed on the site (Pro / Resident DJ / Admin)
+    // is picked up without signing out and back in.
     LaunchedEffect(session?.username) {
         val s = session ?: return@LaunchedEffect
-        if (s.registeredAtSec == null) {
-            val meta = AuthRepository.fetchUserMeta(s.username)
-            if (meta != null) {
-                onSessionChanged(
-                    s.copy(
-                        email = if (s.email.isBlank()) meta.email else s.email,
-                        countryCode = if (s.countryCode.isBlank()) meta.countryCode else s.countryCode,
-                        registeredAtSec = meta.registeredAtSec
-                    )
-                )
-            }
-        }
+        val meta = runCatching { AuthRepository.fetchUserMeta(s.username) }.getOrNull() ?: return@LaunchedEffect
+        val updated = s.copy(
+            email = if (s.email.isBlank()) meta.email else s.email,
+            countryCode = if (s.countryCode.isBlank()) meta.countryCode else s.countryCode,
+            registeredAtSec = s.registeredAtSec ?: meta.registeredAtSec,
+            accountType = meta.accountType
+        )
+        if (updated != s) onSessionChanged(updated)
     }
 
 
@@ -439,6 +437,13 @@ fun RegistrationScreen(
                     Text(
                         text = session.email,
                         style = MaterialTheme.typography.bodyMedium
+                    )
+
+                    // Role, same wording as the site's account page (User / Admin / Pro / Resident DJ).
+                    Text(
+                        text = "Role: " + lradio.app.auth.UserLevels.label(session.accountType),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.SemiBold
                     )
 
                     // Registration date & country

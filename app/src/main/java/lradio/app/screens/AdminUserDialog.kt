@@ -307,7 +307,7 @@ private fun AdminUserHeader(
     }
 }
 
-/** Access level chips: 0 = User, 1 = Admin, 2 = Pro (same values as the site). */
+/** Access level chips: 0 = User, 1 = Admin, 2 = Pro, 3 = Resident DJ (same values as the site). */
 @Composable
 private fun AdminLevelPicker(level: Int, enabled: Boolean, onChange: (Int) -> Unit) {
     Text(
@@ -316,26 +316,32 @@ private fun AdminLevelPicker(level: Int, enabled: Boolean, onChange: (Int) -> Un
         fontSize = 11.sp,
         lineHeight = 13.sp
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(0 to "User", 1 to "Admin", 2 to "Pro").forEach { (value, label) ->
-            val sel = level == value
-            val shape = RoundedCornerShape(20.dp)
-            Box(
-                modifier = Modifier
-                    .clip(shape)
-                    .background(if (sel) Color(0xFFF97519) else Color.White.copy(alpha = 0.08f))
-                    .border(1.dp, if (sel) Color(0xFFF97519) else Color.White.copy(alpha = 0.18f), shape)
-                    .clickable(enabled = enabled) { onChange(value) }
-                    .padding(horizontal = 14.dp, vertical = 7.dp)
-            ) {
-                Text(
-                    text = label,
-                    color = if (sel) Color(0xFF2A100F) else Color.White,
-                    fontSize = 11.sp,
-                    lineHeight = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1
-                )
+    // Two rows: "Resident DJ" is too wide for a single row on narrow phones.
+    listOf(
+        listOf(0 to "User", 1 to "Admin"),
+        listOf(2 to "Pro", 3 to "Resident DJ")
+    ).forEach { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { (value, label) ->
+                val sel = level == value
+                val shape = RoundedCornerShape(20.dp)
+                Box(
+                    modifier = Modifier
+                        .clip(shape)
+                        .background(if (sel) Color(0xFFF97519) else Color.White.copy(alpha = 0.08f))
+                        .border(1.dp, if (sel) Color(0xFFF97519) else Color.White.copy(alpha = 0.18f), shape)
+                        .clickable(enabled = enabled) { onChange(value) }
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = label,
+                        color = if (sel) Color(0xFF2A100F) else Color.White,
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -349,11 +355,8 @@ internal fun adminFlagEmoji(code: String): String {
     return String(Character.toChars(base + (cc[0] - 'A'))) + String(Character.toChars(base + (cc[1] - 'A')))
 }
 
-internal fun adminLevelLabel(level: Int): String = when (level) {
-    1 -> "Admin"
-    2 -> "Pro"
-    else -> "User"
-}
+/** Role name for an access level - one source of truth, see [lradio.app.auth.UserLevels]. */
+internal fun adminLevelLabel(level: Int): String = lradio.app.auth.UserLevels.label(level)
 
 private val ADMIN_DATE_FORMATTER: java.time.format.DateTimeFormatter =
     java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")

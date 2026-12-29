@@ -6,7 +6,17 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 object AuthRepository {
-    data class UserMeta(val email: String, val countryCode: String, val registeredAtSec: Long?)
+    /**
+     * Account metadata from the site DB. [accountType] is the access level
+     * (0 = User, 1 = Admin, 2 = Pro, 3 = Resident DJ - see [UserLevels]); it is refreshed with the
+     * rest of the meta so a level changed by an admin on the site shows up without re-login.
+     */
+    data class UserMeta(
+        val email: String,
+        val countryCode: String,
+        val registeredAtSec: Long?,
+        val accountType: Int = UserLevels.USER
+    )
 
     private const val BASE_URL_HTTP = "http://lradio.in/data/log_base.txt"
     private const val BASE_URL_HTTPS = "https://lradio.in/data/log_base.txt"
@@ -35,7 +45,12 @@ suspend fun authenticate(username: String, password: String): UserSession? = wit
     suspend fun fetchUserMeta(username: String): UserMeta? = withContext(Dispatchers.IO) {
         val text = downloadText() ?: return@withContext null
         val acc = parse(text).firstOrNull { it.username == username } ?: return@withContext null
-        UserMeta(email = acc.email, countryCode = acc.countryCode, registeredAtSec = acc.registeredAtSec)
+        UserMeta(
+            email = acc.email,
+            countryCode = acc.countryCode,
+            registeredAtSec = acc.registeredAtSec,
+            accountType = acc.accountType
+        )
     }
 
 
@@ -83,7 +98,7 @@ private fun downloadText(): String? {
                 val cols = line.split('|')
                 val name = cols.getOrNull(0)?.trim().orEmpty()
                 val pass = cols.getOrNull(1)?.trim().orEmpty()
-                val type = cols.getOrNull(2)?.trim()?.toIntOrNull() ?: 3
+                val type = cols.getOrNull(2)?.trim()?.toIntOrNull() ?: UserLevels.USER
                 val email = cols.getOrNull(3)?.trim().orEmpty()
                 // log_base.txt columns can be inconsistent; spec says:
                 // 5th column = registration unix seconds, 7th column = country ISO2.

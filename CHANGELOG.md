@@ -1,3 +1,21 @@
+## [3.35] - 2026-12-29
+
+### Added ("Resident DJ" user level, same numeric values as the site)
+- **New access level 3 = Resident DJ** (`auth/UserLevels.kt`): one place for the level numbers and their
+  names - 0 = User, 1 = Admin, 2 = Pro, 3 = Resident DJ (the live site still exposes 0..2 in log_base.txt /
+  profile.php / the admin "Access level" select; the app is ready for the new level).
+  - `AdminUserDialog`: the "Access level" picker now has four chips in two rows (User / Admin / Pro /
+    Resident DJ) and the dialog header uses the same labels (`adminLevelLabel` -> `UserLevels.label`);
+  - `AdminScreen` users list: `name  (admin)` / `(pro)` / `(resident dj)` suffix from `UserLevels.adminSuffix`;
+  - `RegistrationScreen` (account page): shows **"Role: <User / Admin / Pro / Resident DJ>"** like the site's
+    account page;
+  - the level is now **refreshed from the site DB every time the account page opens**
+    (`AuthRepository.UserMeta.accountType` -> `onSessionChanged` -> `AuthStore.save`), so a level changed in
+    the site admin (e.g. User -> Resident DJ) is applied without signing out and back in;
+  - missing/unknown level values default to `User` (was a hard-coded `3`).
+- new instrumented test `UserLevelsTest` pins the level numbers and labels.
+- Version bumped to 3.35 (`versionCode 25`, `versionName` 1.3.3).
+
 ## [3.34] - 2026-12-29
 
 ### Changed (track covers: site database first, then internet, then placeholder)
