@@ -1,4 +1,4 @@
-package lradio.app.ui
+﻿package lradio.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.sin
 
 private const val GLYPH_TWO_PI = (2.0 * PI).toFloat()
@@ -43,52 +44,9 @@ fun WeatherVisual(
     isDay: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "weather")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "weatherPhase"
-    )
-    val glow by transition.animateFloat(
-        initialValue = 0.72f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2_100, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "weatherGlow"
-    )
-    val sway by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4_200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "weatherSway"
-    )
-    val spin by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "weatherSpin"
-    )
-    val flash by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 4_200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "weatherFlash"
-    )
+    // Low-frequency clock read in the draw phase (see LocalSlowClock): the visual sits in the
+    // always-visible header chip, so its animation used to keep the whole window redrawing at 60 fps.
+    val clockState = LocalSlowClock.current
 
     // Crossfade between weather glyphs instead of an instant swap.
     val target = remember(condition, isDay) { condition to isDay }
@@ -107,6 +65,19 @@ fun WeatherVisual(
 
     Canvas(modifier = modifier) {
         val m = mix.value
+        // Slow clock is read in the draw phase: a tick invalidates drawing only (no recomposition).
+        val clockNs = clockState.value
+        fun ramp(periodMs: Long): Float {
+            val periodNs = periodMs * 1_000_000L
+            return ((clockNs % periodNs).toDouble() / periodNs.toDouble()).toFloat()
+        }
+        fun pingPong(periodMs: Long): Float = 1f - abs(2f * ramp(periodMs) - 1f)
+        fun smooth(t: Float): Float = t * t * (3f - 2f * t)
+        val phase = ramp(2_600L)
+        val glow = 0.72f + 0.28f * smooth(pingPong(2_100L))
+        val sway = smooth(pingPong(4_200L))
+        val spin = ramp(12_000L)
+        val flash = ramp(4_200L)
         if (from != to && m < 0.995f) {
             drawWeatherGlyph(
                 condition = from.first,

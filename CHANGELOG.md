@@ -1,3 +1,27 @@
+## [3.42] - 2026-12-30
+
+### Checked (stability + load on a Galaxy S23 FE, Android 14)
+- **No crashes / ANRs**: toured Main, Mix Shows + a show page, Podcast + a mix page, Top 40, Chat,
+  About, Admin (Users / Air Schedule / Upload Mix / Listeners), My Playlists, account; empty crash
+  buffer and no "ANR in" lines after the tour.
+- **Memory**: 203 MB PSS on Main (debug build, 4.46 MB release APK / 8.7 MB AAB); ~281-293 MB after a
+  full tour (covers + images), drops back to ~281 MB when leaving Admin - no growth loop seen.
+- **Idle load was the problem**: the app rendered **60 frames/s while doing nothing** (~100 % of one
+  CPU core) because six always-on `rememberInfiniteTransition`s (ambient backdrop, weather header,
+  weather glyph, live dot, equaliser bars, splash) invalidated the window every frame.
+
+### Fixed (load)
+- One shared **slow clock** (`LocalSlowClock` / `rememberSlowClockState`, 15 fps) driven from the app
+  root; the ambient backdrop, the weather header scene and the weather glyph read it **inside their
+  draw lambdas** (`State<Long>`), so a tick invalidates drawing only - no recomposition, no layout
+  (reading the value in the composition phase cost ~5x more CPU per frame).
+- `AmbientBackdrop`, `WeatherHeaderBackground` (6 animations), `WeatherVisual` (5 animations) and the
+  "live" dot in `HomeStatus` now derive their phase from that clock instead of per-frame transitions.
+- `PlayingIndicator` (equaliser in the player bar) no longer creates an infinite transition while
+  paused - static bars, no frame scheduling.
+- Measured on the device: redraw rate 60 fps -> ~15-26 fps, CPU on Main 88-111 % -> **74 %** (debug),
+  and 21 % when the clock is slowed to 1 fps, which is the floor for a static scene.
+
 ## [3.41] - 2026-12-30
 
 ### Added (Resident DJ access level 2 - the site's `resident_tools.php` panel)

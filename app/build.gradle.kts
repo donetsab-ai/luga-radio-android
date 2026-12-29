@@ -122,8 +122,10 @@ namespace = "lradio.app"
 //     on the player bar + EQ panel (site .player-panel::after / .eq-panel::after night wash)
 // 31: Resident DJ (level 2) panel - edit the pinned mixshow (description + logo), upload a mix
 //     (chunked mp3 -> mix_apply), comments and Listeners; admin binds mixshows to the DJ in Users
-        versionCode = 31
-        versionName = "1.3.9"
+// 32: load fix - ambient/weather animations run on one shared 15 fps clock read in the draw phase
+//     (the app used to redraw the whole window at 60 fps while idle); EQ bars idle when paused
+        versionCode = 32
+        versionName = "1.3.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

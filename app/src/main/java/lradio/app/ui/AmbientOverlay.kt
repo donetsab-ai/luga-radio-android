@@ -1,4 +1,4 @@
-package lradio.app.ui
+﻿package lradio.app.ui
 
 import android.provider.Settings
 import androidx.compose.animation.core.LinearEasing
@@ -12,8 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -155,6 +158,51 @@ fun DrawScope.drawNightVeil(night: Float) {
 }
 
 /**
+ * Shared low-frequency clock (nanoseconds since app start) provided once at the app root, so every
+ * slow ambient animation (backdrop blobs, particles, clouds, weather glyph) ticks on the SAME frame
+ * instead of each one invalidating the window at its own offset.
+ *
+ * It is a [State] on purpose: the scenes read it inside their draw lambdas (`canvas` content), so a
+ * tick only invalidates DRAWING - no recomposition, no layout (reading the value in the composition
+ * phase cost ~5x more CPU per frame).
+ */
+val LocalSlowClock = staticCompositionLocalOf<State<Long>> { mutableLongStateOf(0L) }
+
+/** Creates the app-wide slow clock: a state that ticks every [intervalMs] milliseconds. */
+@Composable
+fun rememberSlowClockState(intervalMs: Long = 66L): State<Long> {
+    val state = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(intervalMs) {
+        val start = System.nanoTime()
+        while (true) {
+            delay(intervalMs)
+            state.longValue = System.nanoTime() - start
+        }
+    }
+    return state
+}
+
+/**
+ * Slow clock value for composables that need it in the composition phase (e.g. a dot alpha).
+ * Prefers the app-wide clock from [LocalSlowClock]; falls back to a private ticker outside the root.
+ */
+@Composable
+fun rememberSlowTick(intervalMs: Long = 66L, enabled: Boolean = true): Long {
+    if (!enabled) return 0L
+    val shared = LocalSlowClock.current.value
+    if (shared > 0L) return shared
+    var elapsedNs by remember { mutableStateOf(0L) }
+    LaunchedEffect(intervalMs) {
+        val start = System.nanoTime()
+        while (true) {
+            delay(intervalMs)
+            elapsedNs = System.nanoTime() - start
+        }
+    }
+    return elapsedNs
+}
+
+/**
  * Seasonal particles and the big soft gradient blobs from the site page background.
  * Drawn inside the content area (above the screen background, below the header and the player
  * bar), so particles start under them and never cross the menu. Night fades both layers.
@@ -179,25 +227,8 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
         systemAnimations && !context.isAutomotiveOs()
     }
 
-    val transition = rememberInfiniteTransition(label = "ambientBackdrop")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 38_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ambientPhase"
-    )
-    val fall by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ambientFall"
-    )
+    // Slow clock read in the draw phase (see LocalSlowClock): 15 fps, draw-only invalidation.
+    val clockState = LocalSlowClock.current
 
     // Season from the device month, same shapes/palette as the site: snow, petals, fireflies, leaves.
     val color = when (month) {
@@ -245,6 +276,11 @@ fun AmbientBackdrop(modifier: Modifier = Modifier) {
         val h = size.height
         if (w < 2f || h < 2f) return@Canvas
         val unit = max(w, h)
+
+        // Slow clock is read HERE (draw phase): a tick invalidates only drawing, not the composition.
+        val clockNs = if (animationsEnabled) clockState.value else 0L
+        val phase = ((clockNs % 38_000_000_000L).toDouble() / 38_000_000_000.0).toFloat()
+        val fall = ((clockNs % 16_000_000_000L).toDouble() / 16_000_000_000.0).toFloat()
 
         // Five large chaotic gradient blobs (site .ambient-orb): faint, slow, never dominant.
         // NOTE: only when the canvas has a sane height. When the content area collapses

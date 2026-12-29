@@ -992,7 +992,14 @@ override fun onMetadata(metadata: Metadata) {
     }
 
     val weatherInfo = rememberWeatherInfo()
-    CompositionLocalProvider(LocalWeatherInfo provides weatherInfo) {
+    // One shared slow clock (15 fps) for every ambient/weather animation: they all tick on the same
+    // frame, so the window is redrawn at most ~15 times a second instead of every frame (idle CPU).
+    // The scenes read it inside their draw lambdas, so a tick never triggers recomposition.
+    val slowClock = lradio.app.ui.rememberSlowClockState(66L)
+    CompositionLocalProvider(
+        LocalWeatherInfo provides weatherInfo,
+        lradio.app.ui.LocalSlowClock provides slowClock
+    ) {
     Box(Modifier.fillMaxSize()) {
     AppScaffold(current = current, userSession = userSession, onNavigate = {
         if (it == Screen.Main) mainRefreshToken++
@@ -2333,8 +2340,6 @@ fun AppScaffold(
 /** Эквалайзер: двигается только когда isPlaying=true */
 @Composable
 fun PlayingIndicator(isPlaying: Boolean, modifier: Modifier = Modifier) {
-
-    val transition = rememberInfiniteTransition(label = "eq")
     val phases = listOf(0, 140, 280, 420, 560)
 
     Row(
@@ -2342,6 +2347,21 @@ fun PlayingIndicator(isPlaying: Boolean, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
+        // While paused the bars are static and no animation is scheduled at all, so the equalizer
+        // does not keep the window redrawing every frame (it did: the infinite transition was
+        // created even when nothing played).
+        if (!isPlaying) {
+            phases.forEach { _ ->
+                Box(
+                    Modifier
+                        .width(4.dp)
+                        .height(8.dp)
+                        .background(MaterialTheme.colorScheme.primary)
+                )
+            }
+            return@Row
+        }
+        val transition = rememberInfiniteTransition(label = "eq")
         phases.forEachIndexed { idx, delay ->
             val anim by transition.animateFloat(
                 initialValue = 0.15f,
@@ -2352,11 +2372,10 @@ fun PlayingIndicator(isPlaying: Boolean, modifier: Modifier = Modifier) {
                 ),
                 label = "bar$idx"
             )
-            val height = if (isPlaying) (8.dp + (14.dp * anim)) else 8.dp
             Box(
                 Modifier
                     .width(4.dp)
-                    .height(height)
+                    .height(8.dp + (14.dp * anim))
                     .background(MaterialTheme.colorScheme.primary)
             )
         }

@@ -1,4 +1,4 @@
-package lradio.app.ui
+﻿package lradio.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -37,7 +37,7 @@ private data class WxScene(val condition: String, val isDay: Boolean)
 
 /**
  * Weather-reactive header background: soft volumetric clouds, a large sun/moon, stars, mist,
- * layered rain/snow and a glowing lightning strike — all scaled to the header height so the
+ * layered rain/snow and a glowing lightning strike â€” all scaled to the header height so the
  * graphics stay large and crisp. When the weather state changes (condition or day/night) the
  * old scene crossfades into the new one instead of snapping. Night phase and twilight horizon
  * layers follow the same time windows as the site's ambient.js.
@@ -71,61 +71,9 @@ fun WeatherHeaderBackground(weather: WeatherInfo, modifier: Modifier = Modifier)
         sceneMix.animateTo(1f, tween(durationMillis = 1_100, easing = FastOutSlowInEasing))
     }
 
-    val transition = rememberInfiniteTransition(label = "wxHeader")
-    val drift by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 30_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wxDrift"
-    )
-    val driftSlow by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 48_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wxDriftSlow"
-    )
-    val fall by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wxFall"
-    )
-    val flash by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 8_400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wxFlash"
-    )
-    val spin by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 60_000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wxSpin"
-    )
-    val pulse by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3_800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "wxPulse"
-    )
+    // Low-frequency clock read in the draw phase (see LocalSlowClock): the clouds, stars and rain
+    // move slowly, so the header no longer forces a recomposition + full redraw on every frame.
+    val clockState = LocalSlowClock.current
 
     val pathCache = remember { WeatherPathCache() }
     val stars = remember {
@@ -171,6 +119,21 @@ fun WeatherHeaderBackground(weather: WeatherInfo, modifier: Modifier = Modifier)
         val h = size.height
         drawHeaderBackdrop(seasonGlow, night)
 
+        // Slow clock is read in the draw phase: a tick invalidates drawing only (no recomposition).
+        val clockNs = clockState.value
+        fun ramp(periodMs: Long): Float {
+            val periodNs = periodMs * 1_000_000L
+            return ((clockNs % periodNs).toDouble() / periodNs.toDouble()).toFloat()
+        }
+        fun pingPong(periodMs: Long): Float = 1f - abs(2f * ramp(periodMs) - 1f)
+        fun smooth(t: Float): Float = t * t * (3f - 2f * t)
+        val drift = pingPong(30_000L)
+        val driftSlow = pingPong(48_000L)
+        val fall = ramp(6_000L)
+        val flash = ramp(8_400L)
+        val spin = ramp(60_000L)
+        val pulse = smooth(pingPong(3_800L))
+
         val mix = sceneMix.value
         if (fromScene != toScene && mix < 0.995f) {
             drawWeatherScene(
@@ -198,7 +161,7 @@ fun WeatherHeaderBackground(weather: WeatherInfo, modifier: Modifier = Modifier)
 }
 
 /**
- * Base header backdrop: the site's red topbar gradient (`#9d0101 → #8a0000 → #5e0202`),
+ * Base header backdrop: the site's red topbar gradient (`#9d0101 â†’ #8a0000 â†’ #5e0202`),
  * a soft warm glow near the bottom and the purple night phase overlay (site `.wx-phase`).
  *
  * The very top edge is always exactly `#9d0101` (same as the window status bar colour) and both

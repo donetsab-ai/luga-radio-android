@@ -67,16 +67,11 @@ fun LiveListenersChip(modifier: Modifier = Modifier) {
         else -> Color(0xFFA5AAAB)
     }
 
-    val pulse = rememberInfiniteTransition(label = "live_listeners_dot")
-    val dotAlpha by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = 0.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1000),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "live_liseners_dot_alpha"
-    )
+    // 15 fps clock instead of a per-frame infinite transition: the "live" dot pulses once a second,
+    // so this looks the same and no longer keeps the window redrawing at 60 fps.
+    val dotClockNs = rememberSlowTick(66L)
+    val dotPhase = 1f - kotlin.math.abs(2f * ((dotClockNs % 1_000_000_000L).toFloat() / 1_000_000_000f) - 1f)
+    val dotAlpha = 0.3f + 0.7f * dotPhase
 
     val shape = RoundedCornerShape(999.dp)
     Row(
