@@ -1,3 +1,18 @@
+## [3.43] - 2026-12-30
+
+### Fixed (visible step between the player bar and the page background)
+- The page background of the app root (`MainActivity` column) started from the bright page red
+  `#A51A1A` right under the darker player bar (`#8E1414 → #7A0D0D`), so a lighter band appeared
+  between the player, the background and the content.
+- The background now **continues the player bar**: the vertical gradient starts with the bar's bottom
+  colour `#7A0D0D` and eases through `#7C0E0E → #601010 → #3B0B0B → #1E0C0C → #0B0B0B` (the night
+  veil is still applied on top, so the day/night cycle is unchanged).
+- `AmbientBackdrop`: the glow/particles now **fade in from the top edge** (96 dp, `BlendMode.DstIn`
+  mask in the draw phase) - the top blob no longer starts abruptly under the bar.
+- Measured on the device: the seam colours at the bar/content boundary went from
+  `#441011 → #4F281A` (a jump of +11/+23 in R/G) to `#441011 → #3E1F1A → #3F201B` (a smooth ramp).
+- Version bumped to 3.43 (`versionCode 33`, `versionName` 1.3.11).
+
 ## [3.42] - 2026-12-30
 
 ### Checked (stability + load on a Galaxy S23 FE, Android 14)

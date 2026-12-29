@@ -124,8 +124,10 @@ namespace = "lradio.app"
 //     (chunked mp3 -> mix_apply), comments and Listeners; admin binds mixshows to the DJ in Users
 // 32: load fix - ambient/weather animations run on one shared 15 fps clock read in the draw phase
 //     (the app used to redraw the whole window at 60 fps while idle); EQ bars idle when paused
-        versionCode = 32
-        versionName = "1.3.10"
+// 33: page background continues the player bar colour and the ambient glow fades in from the top
+//     (no visible step between the player, the background and the content)
+        versionCode = 33
+        versionName = "1.3.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

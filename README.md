@@ -4,6 +4,10 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.43 (2026-12-30)
+- Fixed the step between the player bar and the page: the root background gradient now starts with the player bar's bottom colour (`#7A0D0D`) and eases down to `#0B0B0B`; the ambient glow/particles fade in from the top edge (96 dp DstIn mask) so the top blob no longer starts abruptly under the bar.
+- Version bumped to 3.43 (`versionCode 33`, `versionName` 1.3.11).
+
 ## Version 3.42 (2026-12-30)
 - Stability/load check on a Galaxy S23 FE: no crashes or ANRs across the main screens; 203 MB PSS on Main, ~281 MB after a full tour; idle redraw was 60 fps (~1 CPU core) because of six always-on infinite transitions.
 - Load fix: one shared 15 fps slow clock (`LocalSlowClock`, `State<Long>` read inside the draw lambdas) for the ambient backdrop, weather header and weather glyph; the "live" dot and the equaliser bars idle too. Idle redraw 60 fps → ~15-26 fps.
