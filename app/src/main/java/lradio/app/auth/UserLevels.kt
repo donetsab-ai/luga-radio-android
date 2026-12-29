@@ -32,4 +32,7 @@ object UserLevels {
     fun isAdmin(level: Int): Boolean = level == ADMIN
 
     fun isResidentDj(level: Int): Boolean = level == RESIDENT_DJ
+
+    /** The main admin can use the Resident DJ panel too (site: resident_tools.php level 1 or 2). */
+    fun canUseResidentPanel(level: Int): Boolean = level == ADMIN || level == RESIDENT_DJ
 }

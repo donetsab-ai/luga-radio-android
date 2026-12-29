@@ -4,6 +4,12 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.41 (2026-12-30)
+- **Resident DJ (level 2)** panel like the site (`resident_tools.php`): menu/account entry "Resident DJ" + "Listeners"; tabs My Mixshows (description `update_description` + logo `show_logo`), Upload Mix (1 MB chunked mp3 upload → `mix_apply`, mixes list with Edit/Delete), Comments (`comments_api.php?admin=1`, own episodes only), Listeners (`admin_stats.php`).
+- Admin → Users → **Resident DJ mixshows**: bind Air Schedule shows to a level-2 account (`update_user {shows:[...]}`), as the site's checkbox fieldset.
+- New-comments badge on the "Resident DJ" menu item (`section=notify`, 60 s polling, `mark_seen` on open).
+- Version bumped to 3.41 (`versionCode 31`, `versionName` 1.3.9).
+
 ## Version 3.40 (2026-12-29)
 - Night darkening by time of day now applies to **every** page: the app root background carries `Modifier.nightVeil()` (Main, Mix Shows, Playlists, About, Sign in...), Battle / Chat got the veil on their own gradients, Privacy policy's nested Scaffold is transparent, and the splash background is veiled too.
 - The **player** follows the cycle: `TopPlayerBar` and the EQ / volume panel use the site's night wash (`rgba(5,8,16,.58)` at `--night`, new `Modifier.nightWash()`), so the red bar keeps its colour and only dims.

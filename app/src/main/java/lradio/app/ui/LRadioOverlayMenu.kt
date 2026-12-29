@@ -52,6 +52,8 @@ fun LRadioOverlayMenu(
     onNavigate: (Screen) -> Unit,
     onDismiss: () -> Unit,
     isAdmin: Boolean = false,
+    isResidentDj: Boolean = false,
+    residentNewComments: Int = 0,
 ) {
     if (!expanded) return
 
@@ -173,6 +175,16 @@ fun LRadioOverlayMenu(
                         title = "Admin",
                         selected = current == Screen.Admin,
                         onClick = { onNavigate(Screen.Admin) }
+                    )
+                }
+
+                // Site: the resident bar pill "Resident DJ" (with the new comments counter).
+                if (isResidentDj) {
+                    Spacer(Modifier.height(1.dp))
+                    MenuItem(
+                        title = if (residentNewComments > 0) "Resident DJ ($residentNewComments)" else "Resident DJ",
+                        selected = current == Screen.ResidentDj,
+                        onClick = { onNavigate(Screen.ResidentDj) }
                     )
                 }
 

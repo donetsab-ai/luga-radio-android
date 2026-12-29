@@ -217,6 +217,7 @@ enum class Screen(val title: String) {
     Stats("Stats"),
     Listeners("Listeners"),
     Admin("Admin"),
+    ResidentDj("Resident DJ"),
     PrivacyPolicy("Privacy Policy"),
     Battle("Battle"),
     TrackSearch("Tracks"),
@@ -372,6 +373,7 @@ private fun App() {
 
     // Admin-level back target (e.g., Stats/Listeners should return to Users/Registration screen)
     var adminBackTarget by rememberSaveable { mutableStateOf(Screen.Registration) }
+    // Resident DJ (level 2) comment badge state lives below (needs userSession).
     var selectedMixShow by rememberSaveable(stateSaver = mixShowDetailsModelSaver) { mutableStateOf<MixShowDetailsModel?>(null) }
     var selectedEpisode by rememberSaveable(stateSaver = episodePlayerModelSaver) { mutableStateOf<EpisodePlayerModel?>(null) }
     var episodeBackTarget by rememberSaveable { mutableStateOf(Screen.Main) }
@@ -380,6 +382,28 @@ private fun App() {
     var trackBackTarget by rememberSaveable { mutableStateOf(Screen.Main) }
 
     var userSession by rememberSaveable(stateSaver = userSessionSaver) { mutableStateOf(AuthStore.load(context)) }
+
+    // Resident DJ (level 2): new comments counter on their episodes (site "Resident DJ" badge).
+    var residentNewComments by remember { mutableStateOf(0) }
+    LaunchedEffect(userSession?.accountType, userSession?.username) {
+        if (userSession?.accountType != 2) {
+            residentNewComments = 0
+            return@LaunchedEffect
+        }
+        while (true) {
+            val tk = PlaylistStore.getToken(context)
+            if (!tk.isNullOrBlank()) {
+                val res = runCatching {
+                    lradio.app.network.ResidentApi.getSection(context, tk, "notify")
+                }.getOrNull()
+                val j = res?.json
+                if (j != null && j.optBoolean("ok", false)) {
+                    residentNewComments = j.optInt("new_comments", 0)
+                }
+            }
+            delay(60_000)
+        }
+    }
 
     // Used to prefill username after successful registration.
     var lastRegisteredUsername by rememberSaveable { mutableStateOf<String?>(null) }
@@ -511,7 +535,7 @@ private fun App() {
             Screen.MixShowDetails -> {
                 current = Screen.MixShows
             }
-            Screen.Stats, Screen.Listeners, Screen.Admin -> {
+            Screen.Stats, Screen.Listeners, Screen.Admin, Screen.ResidentDj -> {
                 // Return to the Users/Registration level instead of Main
                 current = adminBackTarget
             }
@@ -973,8 +997,9 @@ override fun onMetadata(metadata: Metadata) {
     AppScaffold(current = current, userSession = userSession, onNavigate = {
         if (it == Screen.Main) mainRefreshToken++
         if (it == Screen.Admin) adminBackTarget = Screen.Main
+        if (it == Screen.ResidentDj) adminBackTarget = Screen.Main
         current = it
-    }) {
+    }, residentNewComments = residentNewComments) {
         // ✅ Плеер всегда видим сверху на всех экранах
         Column(
             Modifier
@@ -1181,6 +1206,7 @@ eqEnabled = eqEnabled,
                         onStats = { adminBackTarget = current; current = Screen.Stats },
                         onListeners = { adminBackTarget = current; current = Screen.Listeners },
                         onAdmin = { adminBackTarget = current; current = Screen.Admin },
+                        onResidentDj = { adminBackTarget = current; current = Screen.ResidentDj },
                         keepScreenOnDuringPlayback = keepScreenOnDuringPlayback,
                         onKeepScreenOnDuringPlaybackChange = { enabled ->
                             keepScreenOnDuringPlayback = enabled
@@ -1253,6 +1279,16 @@ Screen.Admin -> {
             onOpenUploadMix = { adminBackTarget = Screen.Admin; current = Screen.GuestDj },
             currentUsername = userSession?.username
         )
+    }
+}
+Screen.ResidentDj -> {
+    val s = userSession
+    if (s == null) {
+        current = Screen.Registration
+    } else if (!lradio.app.auth.UserLevels.canUseResidentPanel(s.accountType)) {
+        current = Screen.Main
+    } else {
+        ResidentDjScreen(onBack = { current = adminBackTarget })
     }
 }
 Screen.Top40 -> Top40Screen(controller)
@@ -2120,6 +2156,7 @@ fun AppScaffold(
     current: Screen,
     userSession: UserSession?,
     onNavigate: (Screen) -> Unit,
+    residentNewComments: Int = 0,
     content: @Composable () -> Unit
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
@@ -2255,6 +2292,7 @@ fun AppScaffold(
                             Screen.TrackPage -> R.color.screen_top40_background
                             Screen.GuestDj -> R.color.screen_about_background
                             Screen.Orders -> R.color.screen_orders_background
+                            Screen.ResidentDj -> R.color.screen_registration_background
                         }
                     )
                 )
@@ -2278,6 +2316,8 @@ fun AppScaffold(
             current = current,
             username = userSession?.username,
             isAdmin = userSession?.accountType == 1,
+            isResidentDj = userSession?.accountType == 2,
+            residentNewComments = residentNewComments,
             avatarUrl = avatarUrlForMenu,
             onNavigate = {
                 menuExpanded = false

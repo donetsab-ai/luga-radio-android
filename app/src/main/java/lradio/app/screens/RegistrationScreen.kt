@@ -67,6 +67,7 @@ fun RegistrationScreen(
     onStats: () -> Unit = {},
     onListeners: () -> Unit = {},
     onAdmin: () -> Unit = {},
+    onResidentDj: () -> Unit = {},
     onPrivacyPolicy: () -> Unit = {},
     keepScreenOnDuringPlayback: Boolean = false,
     onKeepScreenOnDuringPlaybackChange: (Boolean) -> Unit = {},
@@ -508,6 +509,17 @@ fun RegistrationScreen(
                             onClick = { onListeners() },
                             modifier = Modifier.weight(1f)
                         ) { Text("Listeners") }
+                    } else if (session.accountType == 2) {
+                        // Resident DJ (site: "Resident DJ" + "Listeners" pills in the account bar).
+                        Button(
+                            onClick = { onResidentDj() },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Resident DJ") }
+
+                        Button(
+                            onClick = { onListeners() },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Listeners") }
                     }
                 }
             } else {
@@ -543,6 +555,23 @@ fun RegistrationScreen(
                             onClick = { onStats() },
                             modifier = Modifier.weight(1f)
                         ) { Text("Stats") }
+
+                        Button(
+                            onClick = { onListeners() },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Listeners") }
+                    }
+                } else if (session.accountType == 2) {
+                    // Resident DJ (site: "Resident DJ" + "Listeners" pills in the account bar).
+                    Spacer(Modifier.height(12.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Button(
+                            onClick = { onResidentDj() },
+                            modifier = Modifier.weight(1f)
+                        ) { Text("Resident DJ") }
 
                         Button(
                             onClick = { onListeners() },

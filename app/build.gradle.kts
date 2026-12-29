@@ -120,8 +120,10 @@ namespace = "lradio.app"
 //     mix page: full cover, icon back, mp3 length before play, share preview card, new comments UI
 // 30: night darkening on EVERY page (app root background, Battle, Chat, Privacy policy, splash) and
 //     on the player bar + EQ panel (site .player-panel::after / .eq-panel::after night wash)
-        versionCode = 30
-        versionName = "1.3.8"
+// 31: Resident DJ (level 2) panel - edit the pinned mixshow (description + logo), upload a mix
+//     (chunked mp3 -> mix_apply), comments and Listeners; admin binds mixshows to the DJ in Users
+        versionCode = 31
+        versionName = "1.3.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

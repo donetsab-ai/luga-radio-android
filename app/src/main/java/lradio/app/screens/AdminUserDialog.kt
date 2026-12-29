@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,6 +61,7 @@ internal fun AdminUserDialog(
     token: String,
     currentUsername: String?,
     avatarVersion: Long,
+    allShows: List<JSONObject> = emptyList(),
     onAvatarChanged: () -> Unit,
     onDismiss: () -> Unit,
     onResult: (String) -> Unit
@@ -71,6 +73,18 @@ internal fun AdminUserDialog(
     var email by remember(username) { mutableStateOf(user.optString("email")) }
     var country by remember(username) { mutableStateOf(user.optString("country").uppercase()) }
     var level by remember(username) { mutableStateOf(user.optInt("level", 0)) }
+    // Mixshows bound to a Resident DJ (site: user.shows [{author,title}]).
+    var boundShows by remember(username) {
+        val arr = user.optJSONArray("shows")
+        val out = LinkedHashSet<String>()
+        if (arr != null) {
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out += o.optString("author").trim() + "|" + o.optString("title").trim()
+            }
+        }
+        mutableStateOf<Set<String>>(out)
+    }
     var newPassword by remember(username) { mutableStateOf("") }
     var status by remember(username) { mutableStateOf("") }
     var busy by remember(username) { mutableStateOf(false) }
@@ -142,6 +156,17 @@ internal fun AdminUserDialog(
                 .put("level", level)
                 .put("country", code)
             if (newPassword.isNotEmpty()) body.put("new_password", newPassword)
+            // Resident DJ (level 2): the bound mixshows of the Air Schedule.
+            if (level == 2) {
+                val showsArray = org.json.JSONArray()
+                boundShows.forEach { key ->
+                    val parts = key.split("|", limit = 2)
+                    if (parts.size == 2) {
+                        showsArray.put(JSONObject().put("author", parts[0]).put("title", parts[1]))
+                    }
+                }
+                body.put("shows", showsArray)
+            }
             val res = runCatching { AdminApi.postTools(context, body, token) }.getOrNull()
             val j = res?.json
             busy = false
@@ -208,6 +233,19 @@ internal fun AdminUserDialog(
                 )
 
                 AdminLevelPicker(level = level, enabled = !busy && !uploading) { level = it }
+
+                // Site: "Resident DJ mixshows" fieldset - the mixshows bound to a level-2 account
+                // (admin_tools.php update_user {shows:[{author,title}]}).
+                if (level == 2) {
+                    AdminResidentShowsPicker(
+                        allShows = allShows,
+                        selected = boundShows,
+                        enabled = !busy && !uploading,
+                        onToggle = { key ->
+                            boundShows = if (boundShows.contains(key)) boundShows - key else boundShows + key
+                        }
+                    )
+                }
 
                 AdminField(
                     value = newPassword,
@@ -304,6 +342,78 @@ private fun AdminUserHeader(
                 )
             }
         }
+    }
+}
+
+/**
+ * "Resident DJ mixshows" picker (site `.admin-user-shows` fieldset): the Air Schedule shows that a
+ * level-2 account can edit / upload mixes for. Keys are "author|title".
+ */
+@Composable
+private fun AdminResidentShowsPicker(
+    allShows: List<JSONObject>,
+    selected: Set<String>,
+    enabled: Boolean,
+    onToggle: (String) -> Unit
+) {
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, Color.White.copy(alpha = 0.12f), shape)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = "Resident DJ mixshows",
+            color = Color.White.copy(alpha = 0.75f),
+            fontSize = 11.sp,
+            lineHeight = 13.sp
+        )
+        if (allShows.isEmpty()) {
+            Text(
+                text = "No shows in the Air Schedule yet.",
+                color = Color.White.copy(alpha = 0.6f),
+                fontSize = 11.sp
+            )
+            return@Column
+        }
+        allShows.forEach { s ->
+            val author = s.optString("author").trim()
+            val title = s.optString("title").trim()
+            val key = "$author|$title"
+            WashCheckRow(
+                label = if (title.isBlank()) author else "$title \u00B7 $author",
+                checked = selected.contains(key),
+                enabled = enabled
+            ) { onToggle(key) }
+        }
+    }
+}
+
+@Composable
+private fun WashCheckRow(label: String, checked: Boolean, enabled: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled) { onClick() }
+            .padding(vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(
+            checked = checked,
+            enabled = enabled,
+            onCheckedChange = { onClick() }
+        )
+        Text(
+            text = label,
+            color = Color.White,
+            fontSize = 12.sp,
+            lineHeight = 15.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

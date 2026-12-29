@@ -1,3 +1,40 @@
+## [3.41] - 2026-12-30
+
+### Added (Resident DJ access level 2 - the site's `resident_tools.php` panel)
+- **Resident DJ panel** (`ResidentDjScreen`): the account menu and the account page now show
+  **Resident DJ** (and **Listeners**) for level 2, like the site's "Resident DJ" / "Upload Mix" /
+  "Listeners" pills. Tabs: *My Mixshows*, *Upload Mix*, *Comments*, *Listeners*.
+- **Edit the pinned mixshow** (site `resident_tools.php`): description editor (`update_description`,
+  written to `data/air_base.txt`) and **logo upload** (`show_logo`, cropped square with the app's
+  crop dialog), with the show's episode / comment counters and the "N new" comments badge.
+- **Upload a mix** exactly like the site admin: mp3 picked from the device, streamed to
+  `resident_tools.php?action=mix_upload_chunk` in **1 MB chunks** with a progress %, then
+  *Episode number*, *Extra title* and *Available from* (prefilled from the show's next Air Schedule
+  slot) and **Publish mix** (`mix_apply`; the mix is scheduled when the slot is in the future).
+  Below it the show's mixes (max 5 per show) with **Edit** (`mix_edit`) and **Delete** (`mix_delete`),
+  and *Delete uploaded file* (`mix_cancel_upload`) for the temporary upload.
+- **Comments** tab: the site's `comments_api.php?admin=1`, which for a Resident DJ returns only the
+  comments on their episodes (moderation works with the level-2 token).
+- **Listeners**: the admin listener statistics (`admin_stats.php`, allowed for level 2 - verified),
+  plus the same screen from the account page.
+- **Admin -> Users -> Resident DJ mixshows**: the admin binds Air Schedule shows to a level-2 account
+  (`admin_tools.php update_user {shows:[{author,title}]}`), shown as the site's checkbox fieldset.
+- New comments badge: `resident_tools.php?section=notify` is polled every 60 s for level 2 and the
+  counter is shown on the "Resident DJ" menu item; opening the panel sends `mark_seen`.
+- `ResidentApi` (network/ResidentApi.kt) with the whole `resident_tools.php` contract.
+
+### Verified on a real level-2 account
+- Created a temporary level-2 user on the site, logged in on the phone: menu shows **Resident DJ**,
+  the account page "Role: Resident DJ" + Resident DJ / Listeners buttons.
+- Panel: the bound show ("Evolution of Emotions", 4 episodes) with its description and logo;
+  "Save description" returned "Description saved." and the server kept the text intact.
+- Upload Mix: bound show chip with the next air slot, the availability prefilled (`2027-01-02T20:00`),
+  the mixes list; the chunk endpoint (`mix_upload_chunk`) answered `{ok:true,received:1,chunks:6}`.
+- Listeners tab rendered the live admin statistics (current 9, 192 kbps 7, 128 kbps 2, 24h chart).
+- Admin -> Users: `djcheck1 (resident dj)`, the "Resident DJ mixshows" checkbox list with the bound
+  show ticked; untick + Save cleared the binding on the server, tick + Save restored it.
+- Test user deleted afterwards. Version bumped to 3.41 (`versionCode 31`, `versionName` 1.3.9).
+
 ## [3.40] - 2026-12-29
 
 ### Fixed (night darkening now really covers every page and the player)

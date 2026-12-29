@@ -472,6 +472,8 @@ private fun AdminUsersSection(token: String, currentUsername: String?) {
     var reload by remember { mutableStateOf(0) }
     var query by remember { mutableStateOf("") }
     var openedName by remember { mutableStateOf<String?>(null) }
+    // All Air Schedule shows: the admin binds them to a Resident DJ account (level 2).
+    var allShows by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
     // A tap on a dialog button can fall through to the row underneath right after the dialog
     // window disappears, so ignore row clicks for a short moment after closing the dialog.
     var dialogClosedAt by remember { mutableStateOf(0L) }
@@ -486,6 +488,7 @@ private fun AdminUsersSection(token: String, currentUsername: String?) {
             status = res?.let { AdminApi.errorMessage(it) } ?: "Failed to load users"
         } else {
             users = j.optJSONArray("users").objects()
+            allShows = j.optJSONArray("shows").objects()
         }
         loading = false
     }
@@ -559,6 +562,7 @@ private fun AdminUsersSection(token: String, currentUsername: String?) {
             token = token,
             currentUsername = currentUsername,
             avatarVersion = avatarVersion,
+            allShows = allShows,
             onAvatarChanged = { avatarVersion = System.currentTimeMillis() },
             onDismiss = {
                 dialogClosedAt = System.currentTimeMillis()
