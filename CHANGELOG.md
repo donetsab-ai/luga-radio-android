@@ -1,3 +1,30 @@
+## [3.39] - 2026-12-29
+
+### Added (site-like details)
+- **Night veil by time of day** (site `.night-veil` + `ambient.js`): `AmbientOverlay` now draws the
+  site's real veil instead of a flat scrim - `linear-gradient(145deg, #241016 0%, #170d1a 42%,
+  #0b0a14 100%)` plus the two warm glows (16% 12% rgba(249,145,60,.16) and 84% 20%
+  rgba(120,30,40,.30)) at `opacity: var(--night)`. New `Modifier.nightVeil()` applies the same veil
+  above screens that paint their own opaque background (Top 40, mixshow page, Admin), so the
+  day -> sunset -> night -> dawn cycle darkens the background on every page.
+- **Podcast list styled like Top 40**: rounded rows (`#B03232/#A22A2A` at 45%), 56 dp show-cover
+  thumbnail with the rank badge, title, `MIXSHOW · ♥ likes` meta row and the `⋮` hint; the upload
+  date column is gone (the date is on the mix page). Page background is the same `#5A1200` as Top 40.
+- **Mix page** (`EpisodePlayerScreen`): the cover is a full 220 dp square (site
+  `.mixshow-detail-cover`, the covers are 204x204 so nothing is cropped any more); the back button
+  is an arrow icon; the mix length is read from the mp3 (`MediaMetadataRetriever`), so
+  `0:00 / 59:07` is shown before pressing Play; share (header icon and action row) opens the
+  site-like **share preview** card (`SharePreviewDialog`: landscape / story image + "Copy link").
+- **Comments restyled** (`TrackCommentsSection`, also used on the track page): `LUGA RADIO
+  COMMUNITY` eyebrow, `Track comments` heading with the counter, comment rows with an avatar circle
+  and a delete icon for own comments, rounded composer with a circular send button.
+
+### Verified on the phone
+- night veil visible on Main / Podcast / Top 40; Podcast list without dates; mix page shows the
+  square cover, the arrow back, `0:00 / 59:07` before Play; Play -> `NOW PLAYING 0:09 / 59:07`;
+  share preview renders the card and offers Share / Copy link; a comment was posted and deleted.
+- Version bumped to 3.39 (`versionCode 29`, `versionName` 1.3.7).
+
 ## [3.38] - 2026-12-29
 
 ### Changed (mixtape player like the site)

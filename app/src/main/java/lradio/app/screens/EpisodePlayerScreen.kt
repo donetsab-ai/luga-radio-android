@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
@@ -67,10 +68,14 @@ import lradio.app.network.sendTrackLike
 import lradio.app.playlists.PlaylistActions
 import lradio.app.playlists.PlaylistStore
 import lradio.app.ui.AppFooterBar
+import lradio.app.ui.SharePreviewDialog
 import lradio.app.ui.SiteActionButton
 import lradio.app.ui.rememberScrollMemory
 import lradio.app.ui.rememberRememberedScrollState
+import lradio.app.util.ShareRequest
 import lradio.app.util.ShareUtils
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 
 /**
@@ -110,6 +115,10 @@ fun EpisodePlayerScreen(
     var likes by remember(episode.fileName) { mutableStateOf(episode.likes) }
     var likeBusy by remember { mutableStateOf(false) }
 
+    // Mix length is read from the mp3 itself, so "0:00 / 59:07" is correct before pressing Play.
+    var probedDurationMs by remember(episode.fileName) { mutableLongStateOf(0L) }
+    var shareRequest by remember { mutableStateOf<ShareRequest?>(null) }
+
     var comments by remember(episode.fileName) { mutableStateOf<List<TrackComment>>(emptyList()) }
     var commentsError by remember(episode.fileName) { mutableStateOf<String?>(null) }
     var commentsLoading by remember(episode.fileName) { mutableStateOf(false) }
@@ -146,6 +155,14 @@ fun EpisodePlayerScreen(
                 isPreparing = false
             }
             delay(300)
+        }
+    }
+
+    // Duration of the mix straight from the mp3 (works before Play, also offline-cached length).
+    LaunchedEffect(episode.fileName) {
+        if (probedDurationMs <= 0L) {
+            val d = withContext(Dispatchers.IO) { probeMixDurationMs(episodeUrl) }
+            if (d > 0L) probedDurationMs = d
         }
     }
 
@@ -234,25 +251,29 @@ fun EpisodePlayerScreen(
             .padding(start = 16.dp, end = 16.dp, top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Back + share (site: "← Back" + share button of the episode page)
+        // Back (icon) + share (opens the site-like share preview card)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "\u2190 Back",
-                style = MaterialTheme.typography.titleMedium,
-                color = Color.White,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 4.dp)
-                    .clickable { onBack() }
-            )
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = Color.White
+                )
+            }
+            Spacer(Modifier.weight(1f))
             IconButton(onClick = {
-                val url = ShareUtils.episodeUrl(episode.title)
-                ShareUtils.share(
-                    context,
-                    "Listen to ${episode.title} on LUGA RADIO: $url"
+                shareRequest = ShareRequest(
+                    title = mixShowName(episode.title),
+                    artist = artist.ifBlank { "LUGA RADIO" },
+                    shareUrl = ShareUtils.episodeUrl(episode.title),
+                    coverUrl = model.showCoverUrl.takeIf { it.isNotBlank() },
+                    subtitle = listOf("MIXSHOW", mixDateLabel(episode).orEmpty())
+                        .filter { it.isNotBlank() }
+                        .joinToString(" \u00B7 "),
+                    shareText = "Listen to ${episode.title} on LUGA RADIO: " + ShareUtils.episodeUrl(episode.title)
                 )
             }) {
                 Icon(
@@ -271,26 +292,32 @@ fun EpisodePlayerScreen(
                 .background(Color(0xFF161616))
                 .padding(14.dp)
         ) {
+            // Full square show cover (site .mixshow-detail-cover: 220x220, object-fit cover) - the
+            // covers are 204x204, so nothing is cropped any more (was a wide 210dp banner).
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF2A2A2A))
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center
             ) {
-                AsyncImage(
-                    model = coverModel,
-                    contentDescription = episode.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (isPreparing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(44.dp),
-                        color = Color(0xFFF97519)
+                Box(
+                    modifier = Modifier
+                        .size(220.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Color(0xFF2A2A2A))
+                ) {
+                    AsyncImage(
+                        model = coverModel,
+                        contentDescription = episode.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
+                    if (isPreparing) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .size(44.dp),
+                            color = Color(0xFFF97519)
+                        )
+                    }
                 }
             }
 
@@ -371,6 +398,23 @@ fun EpisodePlayerScreen(
                     contentDescription = "Add mix to MixShows playlist"
                 )
                 SiteActionButton(
+                    icon = Icons.Filled.Share,
+                    onClick = {
+                        shareRequest = ShareRequest(
+                            title = mixShowName(episode.title),
+                            artist = artist.ifBlank { "LUGA RADIO" },
+                            shareUrl = ShareUtils.episodeUrl(episode.title),
+                            coverUrl = model.showCoverUrl.takeIf { it.isNotBlank() },
+                            subtitle = listOf("MIXSHOW", mixDateLabel(episode).orEmpty())
+                                .filter { it.isNotBlank() }
+                                .joinToString(" \u00B7 "),
+                            shareText = "Listen to ${episode.title} on LUGA RADIO: " +
+                                ShareUtils.episodeUrl(episode.title)
+                        )
+                    },
+                    contentDescription = "Share mix"
+                )
+                SiteActionButton(
                     icon = Icons.Filled.Download,
                     onClick = { enqueueDownload(context, episodeUrl, episode.fileName) },
                     contentDescription = "Download mix"
@@ -379,12 +423,18 @@ fun EpisodePlayerScreen(
 
             Spacer(Modifier.height(12.dp))
 
-            // Times (site: .podcast-player-times - current time + duration)
+            // Times (site: .podcast-player-times - current time + duration). The length comes from
+            // the controller while the mix plays, otherwise from the mp3 probe of this screen.
+            val totalMs = when {
+                durationMs > 0L -> durationMs
+                probedDurationMs > 0L -> probedDurationMs
+                else -> 0L
+            }
             Text(
                 text = if (isCurrentEpisode) {
-                    "${formatMixMs(positionMs)} / ${formatMixMs(durationMs)}"
+                    "${formatMixMs(positionMs)} / ${if (totalMs > 0L) formatMixMs(totalMs) else "--:--"}"
                 } else {
-                    "0:00 / --:--"
+                    "0:00 / ${if (totalMs > 0L) formatMixMs(totalMs) else "--:--"}"
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White.copy(alpha = 0.85f),
@@ -394,8 +444,8 @@ fun EpisodePlayerScreen(
             Spacer(Modifier.height(6.dp))
 
             // Mix signature (Waves PNG) - pinch to zoom, tap/drag to seek (site: .podcast-waveform)
-            val dur = durationMs.coerceAtLeast(1L)
-            val progress = if (isCurrentEpisode && durationMs > 0) {
+            val dur = totalMs.coerceAtLeast(1L)
+            val progress = if (isCurrentEpisode && totalMs > 0L) {
                 (positionMs.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
             } else {
                 0f
@@ -403,12 +453,12 @@ fun EpisodePlayerScreen(
             MixSignatureSeekBar(
                 signatureUrl = signatureUrl,
                 progress = progress,
-                durationMs = if (isCurrentEpisode) durationMs else 0L,
-                enabled = isCurrentEpisode && durationMs > 0,
+                durationMs = totalMs,
+                enabled = isCurrentEpisode && totalMs > 0L,
                 onSeek = { frac ->
                     val c = controller
                     if (c != null && isCurrentEpisode) {
-                        c.seekTo((durationMs * frac.coerceIn(0f, 1f)).toLong())
+                        c.seekTo((totalMs * frac.coerceIn(0f, 1f)).toLong())
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -445,6 +495,26 @@ fun EpisodePlayerScreen(
 
         Spacer(Modifier.height(10.dp))
         AppFooterBar()
+    }
+
+    // Site-like share card (landscape / story preview image before publishing)
+    SharePreviewDialog(request = shareRequest, onDismiss = { shareRequest = null })
+}
+
+/** Length of the mix in ms, read from the mp3 headers (works without starting playback). */
+private fun probeMixDurationMs(url: String): Long {
+    if (url.isBlank()) return 0L
+    val retriever = android.media.MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(url, emptyMap<String, String>())
+        retriever.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.trim()
+            ?.toLongOrNull()
+            ?: 0L
+    } catch (_: Throwable) {
+        0L
+    } finally {
+        runCatching { retriever.release() }
     }
 }
 

@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import lradio.app.playlists.PlaylistIds
 import lradio.app.ui.AppFooterBar
 import lradio.app.ui.LazyFooterGap
+import lradio.app.ui.nightVeil
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
@@ -136,6 +137,9 @@ fun MixShowDetailsScreen(
                     )
                 )
             )
+            // Site .night-veil: this page paints its own background, so the day/night darkening
+            // is applied on top of it.
+            .nightVeil()
     ) {
 
         if (noInternet) {

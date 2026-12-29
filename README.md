@@ -4,6 +4,13 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.39 (2026-12-29)
+- Night veil by time of day exactly like the site (`.night-veil` gradient + warm glows, `Modifier.nightVeil()` for screens with their own background: Top 40, mixshow, Admin).
+- Podcast list styled like Top 40 (rounded rows, cover thumbnail + rank badge, `MIXSHOW · likes`, `⋮`, no upload dates).
+- Mix page: full 220 dp square cover, arrow back icon, mix length read from the mp3 (shown before Play), share opens the site-like share preview card (landscape/story + copy link).
+- Comments restyled: `LUGA RADIO COMMUNITY` eyebrow, heading + counter, avatar circles, rounded composer with send icon.
+- Version bumped to 3.39 (`versionCode 29`, `versionName` 1.3.7).
+
 ## Version 3.38 (2026-12-29)
 - Podcast mix player matches the site's episode page / "Now playing" card: cover, NOW PLAYING eyebrow, DJ + show, icon actions (play/pause, ♡ like, ＋ add to MixShows, download), times, **Waves signature** seek bar with pinch-zoom and mix **comments** (`comments_api.php?t=<mix file>`, same key as the site).
 - Removed the "N archived mixes hidden" note from the Podcast page and the mixshow page (archived mixes stay hidden, they just are not counted in the UI).

@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -35,8 +36,9 @@ import kotlin.math.max
 import kotlin.math.sin
 
 /**
- * Automatic night scrim + warm twilight tint (site --night / --twilight), drawn at the root
- * above the whole UI. The factor is recomputed every 30 seconds from the device clock.
+ * Automatic night veil + warm twilight tint (site `.night-veil` / `--night` / `--twilight`), drawn
+ * at the root above the page background and below the content. The factor is recomputed every
+ * 30 seconds from the device clock (site ambient.js).
  */
 @Composable
 fun AmbientOverlay(modifier: Modifier = Modifier) {
@@ -50,13 +52,7 @@ fun AmbientOverlay(modifier: Modifier = Modifier) {
     val night = remember(tick) { computeNightFactor(LocalTime.now()) }
     val twilight = (1f - abs(2f * night - 1f)).coerceIn(0f, 1f)
     Canvas(modifier = modifier.fillMaxSize()) {
-        // Night tint (site --night) + warm horizon tint (site --twilight), applied like a dark scrim.
-        if (night > 0.01f) {
-            drawRect(
-                color = Color(0xFF07101C).copy(alpha = night * 0.42f),
-                size = Size(size.width, size.height)
-            )
-        }
+        drawNightVeil(night)
         if (twilight > 0.01f) {
             drawRect(
                 color = Color(0xFFFF7A2F).copy(alpha = twilight * 0.08f),
@@ -64,6 +60,75 @@ fun AmbientOverlay(modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+/**
+ * Site `.night-veil` (background darkening by time of day), drawn above a screen that paints its
+ * own opaque background, so the day/night cycle works on every page:
+ *   radial-gradient(ellipse at 16% 12%, rgba(249,145,60,.16), transparent 34%),
+ *   radial-gradient(ellipse at 84% 20%, rgba(120,30,40,.30), transparent 40%),
+ *   linear-gradient(145deg, #241016 0%, #170d1a 42%, #0b0a14 100%)
+ * with `opacity: var(--night)`.
+ */
+@Composable
+fun Modifier.nightVeil(): Modifier {
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            tick++
+        }
+    }
+    val night = remember(tick) { computeNightFactor(LocalTime.now()) }
+    return drawBehind { drawNightVeil(night) }
+}
+
+/** Draws the site `.night-veil` layers for the given night factor (0..1). */
+fun DrawScope.drawNightVeil(night: Float) {
+    if (night <= 0.01f) return
+    val w = size.width
+    val h = size.height
+    val a = night.coerceIn(0f, 1f)
+
+    // linear-gradient(145deg, #241016 0%, #170d1a 42%, #0b0a14 100%)
+    drawRect(
+        brush = Brush.linearGradient(
+            colorStops = arrayOf(
+                0f to Color(0xFF241016).copy(alpha = a),
+                0.42f to Color(0xFF170D1A).copy(alpha = a),
+                1f to Color(0xFF0B0A14).copy(alpha = a)
+            ),
+            start = Offset(0f, 0f),
+            end = Offset(w * 0.82f, h)
+        ),
+        size = Size(w, h)
+    )
+
+    // Warm glow top-left: radial-gradient(at 16% 12%, rgba(249,145,60,.16), transparent 34%)
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0x29F9913C).copy(alpha = 0.16f * a),
+                Color(0x00F9913C)
+            ),
+            center = Offset(w * 0.16f, h * 0.12f),
+            radius = max(w, h) * 0.34f
+        ),
+        size = Size(w, h)
+    )
+
+    // Deep red glow top-right: radial-gradient(at 84% 20%, rgba(120,30,40,.30), transparent 40%)
+    drawRect(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color(0x4D781E28).copy(alpha = 0.30f * a),
+                Color(0x00781E28)
+            ),
+            center = Offset(w * 0.84f, h * 0.20f),
+            radius = max(w, h) * 0.40f
+        ),
+        size = Size(w, h)
+    )
 }
 
 /**

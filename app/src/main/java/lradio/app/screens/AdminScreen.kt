@@ -74,6 +74,7 @@ import org.json.JSONObject
 import lradio.app.ui.AppFooterBar
 import lradio.app.ui.rememberScrollMemory
 import lradio.app.ui.rememberRememberedScrollState
+import lradio.app.ui.nightVeil
 
 private data class AdminSection(val id: String, val label: String)
 
@@ -147,6 +148,8 @@ fun AdminScreen(
                     )
                 )
             )
+            // Site .night-veil on top of this screen's own background.
+            .nightVeil()
     ) {
         Row(
             modifier = Modifier

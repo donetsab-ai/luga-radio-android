@@ -69,6 +69,7 @@ import lradio.app.util.ShareRequest
 import lradio.app.util.ShareUtils
 import lradio.app.ui.AppFooterBar
 import lradio.app.ui.LazyFooterGap
+import lradio.app.ui.nightVeil
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.DisposableEffect
 import androidx.media3.common.MediaItem
@@ -115,6 +116,9 @@ fun Top40Screen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color(0xFF5A1200))
+                // Site .night-veil: the screen has its own background, so the day/night darkening
+                // is applied on top of it (like every other page).
+                .nightVeil()
         ) {
             item {
                 // Header like Tracks played
