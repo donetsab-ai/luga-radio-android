@@ -1,4 +1,4 @@
-package lradio.app.screens
+﻿package lradio.app.screens
 
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -95,7 +95,6 @@ fun MixShowDetailsScreen(
     var episodes by remember { mutableStateOf<List<PodcastMainRepository.Episode>>(emptyList()) }
     var episodeLikes by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var showLikesTotal by remember { mutableStateOf(0) }
-    var archivedCount by remember { mutableStateOf(0) }
 
     var expandedEpisodeId by remember { mutableStateOf<String?>(null) }
 
@@ -113,7 +112,6 @@ fun MixShowDetailsScreen(
         val showEpisodesAll = allEpisodes.filter { it.title.contains(showName, ignoreCase = true) }
         // Site parity: only mixes that still have a file on the server are listed; the archived ones
         // (col4 == "removed") stay in main.txt and keep counting their likes in the show total.
-        archivedCount = showEpisodesAll.count { it.removed }
         val visibleEpisodes = showEpisodesAll
             .filter { !it.removed }
             .sortedWith(
@@ -170,7 +168,7 @@ fun MixShowDetailsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "← Back",
+                        text = "â† Back",
                         style = MaterialTheme.typography.titleMedium,
                         color = Color.White,
                         modifier = Modifier
@@ -259,7 +257,7 @@ fun MixShowDetailsScreen(
                         // Day + Time
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "${model.localDay} · ${model.localTime}",
+                            text = "${model.localDay} Â· ${model.localTime}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color(0xFFFF8C00)
                         )
@@ -296,22 +294,10 @@ fun MixShowDetailsScreen(
                 )
             }
 
-            if (!loading && archivedCount > 0) {
-                item {
-                    Text(
-                        text = "$archivedCount archived mix${if (archivedCount == 1) "" else "es"} hidden " +
-                            "(file removed); their likes are still included in the total.",
-                        color = Color(0xFF9E9E9E),
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
             when {
                 loading -> item {
                     Text(
-                        text = "Loading…",
+                        text = "Loadingâ€¦",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFFCCCCCC)
                     )
@@ -543,6 +529,9 @@ fun ensureLoadedAndPlayToggle() {
     runCatching { Uri.parse(coverUrl) }.getOrNull()?.let { mdBuilder.setArtworkUri(it) }
 
     val item = MediaItem.Builder()
+        // The session maps the mix media id to the Mix Shows queue; an item without a media id is
+        // treated as an unknown request and the session falls back to the live stream.
+        .setMediaId(lradio.app.RadioService.mixShowEpisodeMediaId(episode.fileName))
         .setUri(Uri.parse(url))
         .setMediaMetadata(mdBuilder.build())
         .build()
@@ -550,8 +539,7 @@ fun ensureLoadedAndPlayToggle() {
     // if it's a different media item, load it
     val currentUri = c.currentMediaItem?.localConfiguration?.uri?.toString()
     if (currentUri != url) {
-        c.stop()
-        c.clearMediaItems()
+        // No stop()/clearMediaItems(): an empty queue makes Media3 restore the live stream instead.
         c.setMediaItem(item)
         c.prepare()
     }
@@ -594,7 +582,7 @@ val currentFraction = if (isCurrentEpisode && dur > 0) {
     (positionMsState.longValue.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
 } else 0f
 
-ZoomableMixSignatureSeekBar(
+MixSignatureSeekBar(
     signatureUrl = signatureUrl,
     progress = currentFraction,
     durationMs = dur,
@@ -709,19 +697,7 @@ Toast.makeText(
 }
 }
 }
-private fun buildMixShowSignatureUrl(mixName: String): String {
-    // Server convention: http://lradio.in/mp3_lradio/main/podcast/Waves/<mix name>.png
-    val encoded = URLEncoder.encode(mixName, "UTF-8").replace("+", "%20")
-    return "http://lradio.in/mp3_lradio/main/podcast/Waves/$encoded.png"
-}
-
-private fun formatMsLocal(ms: Long): String {
-    val t = (ms.coerceAtLeast(0L) / 1000L).toInt()
-    val m = t / 60
-    val s = t % 60
-    return "%d:%02d".format(m, s)
-
-}
+private fun formatMsLocal(ms: Long): String = formatMixMs(ms)
 
 @Composable
 private fun ExpandableDescription(
@@ -753,178 +729,6 @@ private fun ExpandableDescription(
                 modifier = Modifier
                     .align(Alignment.End)
                     .clickable { expanded = true }
-            )
-        }
-    }
-}
-
-
-@OptIn(ExperimentalComposeUiApi::class)
-@Composable
-private fun ZoomableMixSignatureSeekBar(
-    signatureUrl: String?,
-    progress: Float,
-    durationMs: Long,
-    enabled: Boolean,
-    onSeek: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var zoom by remember { mutableStateOf(1f) }
-    var widthPx by remember { mutableStateOf(1f) }
-    var dragProgress by remember { mutableStateOf(progress.coerceIn(0f, 1f)) }
-    var lastSingleX by remember { mutableStateOf(0f) }
-    var lastSpan by remember { mutableStateOf(0f) }
-
-    LaunchedEffect(progress) {
-        dragProgress = progress.coerceIn(0f, 1f)
-    }
-
-    fun viewportStartFraction(currentZoom: Float, centerFraction: Float): Float {
-        if (currentZoom <= 1f) return 0f
-        val visibleFraction = 1f / currentZoom
-        return (centerFraction - visibleFraction / 2f).coerceIn(0f, 1f - visibleFraction)
-    }
-
-    fun offsetForProgress(currentZoom: Float, centerFraction: Float): Float {
-        if (currentZoom <= 1f) return 0f
-        val startFraction = viewportStartFraction(currentZoom, centerFraction)
-        return -(startFraction * currentZoom * widthPx)
-    }
-
-    val effectiveProgress = dragProgress.coerceIn(0f, 1f)
-    val safeZoom = zoom.coerceAtLeast(1f)
-    val offsetX = offsetForProgress(safeZoom, effectiveProgress)
-    val viewportFractionStart = viewportStartFraction(safeZoom, effectiveProgress)
-    val viewportFractionEnd = if (safeZoom > 1f) {
-        (viewportFractionStart + 1f / safeZoom).coerceIn(0f, 1f)
-    } else {
-        1f
-    }
-    val blockStartMs = (durationMs.coerceAtLeast(0L) * viewportFractionStart).toLong()
-    val blockEndMs = (durationMs.coerceAtLeast(0L) * viewportFractionEnd).toLong()
-
-    Column(modifier = modifier) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(68.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0x22000000))
-                .onSizeChanged { widthPx = it.width.toFloat().coerceAtLeast(1f) }
-                .pointerInteropFilter { event ->
-                    if (!enabled) return@pointerInteropFilter false
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> {
-                            lastSingleX = event.x
-                            lastSpan = 0f
-                            if (zoom <= 1f) {
-                                dragProgress = (event.x / widthPx).coerceIn(0f, 1f)
-                                onSeek(dragProgress)
-                            }
-                            true
-                        }
-                        MotionEvent.ACTION_POINTER_DOWN -> {
-                            if (event.pointerCount >= 2) {
-                                lastSpan = abs(event.getX(1) - event.getX(0))
-                            }
-                            true
-                        }
-                        MotionEvent.ACTION_MOVE -> {
-                            if (event.pointerCount >= 2) {
-                                val span = abs(event.getX(1) - event.getX(0))
-                                if (lastSpan > 0f && span > 0f) {
-                                    val factor = span / lastSpan
-                                    if (factor.isFinite() && factor > 0f) {
-                                        zoom = (zoom * factor).coerceIn(1f, 5f)
-                                    }
-                                }
-                                lastSpan = span
-                            } else if (event.pointerCount == 1) {
-                                val x = event.x
-                                if (zoom <= 1f) {
-                                    dragProgress = (x / widthPx).coerceIn(0f, 1f)
-                                } else {
-                                    val deltaFraction = (x - lastSingleX) / (widthPx * zoom.coerceAtLeast(1f))
-                                    dragProgress = (dragProgress - deltaFraction).coerceIn(0f, 1f)
-                                }
-                                lastSingleX = x
-                                onSeek(dragProgress)
-                            }
-                            true
-                        }
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            lastSpan = 0f
-                            true
-                        }
-                        MotionEvent.ACTION_POINTER_UP -> {
-                            if (event.pointerCount - 1 < 2) {
-                                lastSpan = 0f
-                                val remainingIndex = if (event.actionIndex == 0) 1 else 0
-                                if (remainingIndex in 0 until event.pointerCount) {
-                                    lastSingleX = event.getX(remainingIndex)
-                                }
-                            }
-                            true
-                        }
-                        else -> false
-                    }
-                }
-        ) {
-            AsyncImage(
-                model = signatureUrl,
-                contentDescription = null,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = zoom
-                        scaleY = 1.9f
-                        transformOrigin = TransformOrigin(0f, 0.5f)
-                        translationX = offsetX
-                    },
-                contentScale = ContentScale.FillBounds,
-                alpha = if (enabled) 0.95f else 0.7f
-            )
-
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val progressX = if (zoom > 1f) {
-                    size.width / 2f
-                } else {
-                    size.width * effectiveProgress
-                }
-                drawRect(
-                    color = Color.Black.copy(alpha = 0.22f),
-                    topLeft = Offset(progressX, 0f),
-                    size = androidx.compose.ui.geometry.Size((size.width - progressX).coerceAtLeast(0f), size.height)
-                )
-                drawRect(
-                    color = Color.White.copy(alpha = 0.22f),
-                    size = androidx.compose.ui.geometry.Size(progressX.coerceIn(0f, size.width), size.height)
-                )
-                drawLine(
-                    color = Color.White,
-                    start = Offset(progressX, 0f),
-                    end = Offset(progressX, size.height),
-                    strokeWidth = 3.dp.toPx()
-                )
-            }
-        }
-
-        Spacer(Modifier.height(6.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = formatMsLocal(blockStartMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.75f)
-            )
-            Text(
-                text = formatMsLocal(blockEndMs),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.75f)
             )
         }
     }

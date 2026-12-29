@@ -1,3 +1,35 @@
+## [3.38] - 2026-12-29
+
+### Changed (mixtape player like the site)
+- `EpisodePlayerScreen` (a mix selected for listening) is now the site's episode page + "Now playing"
+  card (`renderPodcastPlayerMarkup` / `.episode-detail`): cover, `LUGA RADIO MIX` / `NOW PLAYING`
+  eyebrow, title, DJ (title part before " - "), date, action icons (play/pause, ♡ like + count,
+  ＋ add to MixShows playlist, download), current time / duration and the mix **signature**
+  (waveform PNG `mp3_lradio/main/podcast/Waves/<mix>.png`) with pinch-zoom and seeking.
+- Mix **comments** on the player: the same `comments_api.php?t=<mix file name>` the site's episode
+  page uses (`TrackCommentsSection`, sign-in required, own comments can be deleted).
+- `MixSignatureSeekBar` + `buildMixShowSignatureUrl` / `formatMixMs` extracted from
+  `MixShowDetailsScreen` into a shared file; `PlaylistActions.addToNamedPlaylist(...)` extracted
+  from the MixShows row menu ("Add to MixShows").
+
+### Removed
+- "N archived mixes hidden (file removed)" note on the Podcast page and inside a mixshow: mixes
+  without a file are still hidden (they keep counting towards the show likes), but the counter is
+  no longer shown.
+
+### Fixed (mix playback silently switched back to the live stream)
+- The session resolved a client-set `MediaItem` without a media id through
+  `resolveFallbackMediaItems()` (the voice-search fallback) and replaced the mix with the live
+  stream. Mix items now carry `RadioService.mixShowEpisodeMediaId(fileName)` (`mixshow_ep::...`), and
+  `onAddMediaItems` keeps a client item that already has a URI instead of treating it as an unknown
+  request.
+- `EpisodePlayerScreen` / `MixShowDetailsScreen` no longer call `stop()` + `clearMediaItems()`
+  before setting the mix: emptying the queue made Media3 ask for media resumption and restore the
+  live stream; `setMediaItem()` alone swaps the item.
+- Player metadata now splits the mix title into artist (DJ) and title (show name), so the top bar
+  shows "Fedde Le Grand - Darklight Sessions 748" instead of doubling the DJ name.
+- Version bumped to 3.38 (`versionCode 28`, `versionName` 1.3.6).
+
 ## [3.37] - 2026-12-29
 
 ### Added (admin panel like the site)

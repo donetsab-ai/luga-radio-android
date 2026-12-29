@@ -39,4 +39,41 @@ object PlaylistActions {
             ok
         }.getOrDefault(false)
     }
+
+    /**
+     * Adds a mix/track to a named playlist (site: "Add to MixShows" on mixes). Creates the playlist
+     * when it does not exist yet and moves the new track to the top, like the web player does.
+     *
+     * [trackName] is the site's track key (for mixes: the mp3 file name as in data/main.txt).
+     */
+    suspend fun addToNamedPlaylist(
+        context: Context,
+        playlistName: String,
+        trackName: String
+    ): Boolean {
+        val name = trackName.trim()
+        val playlist = playlistName.trim()
+        if (name.isBlank() || playlist.isBlank()) return false
+        val token = PlaylistStore.getToken(context)
+        if (token.isNullOrBlank()) return false
+
+        val extId = PlaylistIds.externalIdFromName(name)
+        val api = PlaylistApi()
+        return runCatching {
+            val playlists = api.listPlaylists(token).first
+            val existing = playlists.firstOrNull { it.name.trim().equals(playlist, ignoreCase = true) }
+            val pid = existing?.id ?: runCatching { api.createPlaylist(token, playlist)?.id }.getOrNull()
+            val ok = !pid.isNullOrBlank() &&
+                runCatching { api.addTrack(token, pid!!, externalId = extId, name = name) }.getOrDefault(false)
+            if (ok && !pid.isNullOrBlank()) {
+                val tracks = runCatching { api.getPlaylistTracks(token, pid) }.getOrDefault(emptyList())
+                val order = buildList {
+                    add(extId)
+                    tracks.forEach { if (it.externalId != extId) add(it.externalId) }
+                }
+                runCatching { api.reorder(token, pid, order) }
+            }
+            ok
+        }.getOrDefault(false)
+    }
 }

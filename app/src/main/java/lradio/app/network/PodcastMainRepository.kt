@@ -62,7 +62,7 @@ object PodcastMainRepository {
 
     /**
      * Episodes that still have a physical file on the server - the same list the site shows on the
-     * Podcast page and inside a mixshow ("N archived mixes hidden (file removed)").
+     * Podcast page and inside a mixshow (the archived rows stay in main.txt only to keep their likes).
      */
     suspend fun loadVisibleCached(force: Boolean = false): List<Episode> =
         loadAllCached(force).filter { !it.removed }

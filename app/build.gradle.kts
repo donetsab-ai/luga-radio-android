@@ -114,8 +114,10 @@ namespace = "lradio.app"
 // 27: admin panel like the site - grouped user bar (Messaging / Audio Base / Status), new sections
 //     "Upload Mix", "Upload tracks", "Server"; AdminApi now calls the ROOT admin_tools.php (the
 //     /new/ copy is older and misses sections like track_upload)
-        versionCode = 27
-        versionName = "1.3.5"
+// 28: podcast mix player like the site (icons, Waves signature seek bar, mix comments), no archive
+//     counter on MixShows/Podcast; mix playback fixed (session media id + no queue clearing)
+        versionCode = 28
+        versionName = "1.3.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

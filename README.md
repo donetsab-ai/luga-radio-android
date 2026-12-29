@@ -4,6 +4,12 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.38 (2026-12-29)
+- Podcast mix player matches the site's episode page / "Now playing" card: cover, NOW PLAYING eyebrow, DJ + show, icon actions (play/pause, ♡ like, ＋ add to MixShows, download), times, **Waves signature** seek bar with pinch-zoom and mix **comments** (`comments_api.php?t=<mix file>`, same key as the site).
+- Removed the "N archived mixes hidden" note from the Podcast page and the mixshow page (archived mixes stay hidden, they just are not counted in the UI).
+- Mix playback fix: `RadioService.mixShowEpisodeMediaId()` media id for mix items, `onAddMediaItems` keeps client items that have a URI, and the players no longer `stop()` + `clearMediaItems()` (which triggered media resumption → the live stream replaced the mix).
+- Version bumped to 3.38 (`versionCode 28`, `versionName` 1.3.6).
+
 ## Version 3.37 (2026-12-29)
 - Admin panel matches the site's "My Account" user bar: grouped pills/dropdowns **Messaging** (Chat, Comments, Mailing), **Audio Base** (Track base, Upload tracks, Update Base, Track covers, Cover proposals, Auto-find covers, Update podcast) and **Status** (Listeners, Live counter, IP, Server) plus the standalone **Upload Mix** pill.
 - New admin sections: **Upload Mix** (opens the mix submission form), **Upload tracks** (`section=track_upload` + `action=track_upload_save` mp3 upload with style chips) and **Server** (`listeners_sampler.php`).

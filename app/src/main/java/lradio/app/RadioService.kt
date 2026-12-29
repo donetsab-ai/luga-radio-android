@@ -171,6 +171,15 @@ class RadioService : MediaLibraryService() {
         private const val MEDIA_ID_STATIONS_ROOT = "stations_root"
         private const val MEDIA_ID_MIXSHOWS_ROOT = "mixshows_root"
         private const val MEDIA_ID_MIXSHOW_EPISODE_PREFIX = "mixshow_ep::"
+
+        /**
+         * Media id of a mix (Mix Shows episode) for a MediaItem set by the app UI. The session
+         * resolves it into the Mix Shows queue starting from that episode
+         * (resolveRequestedMediaItems); an item without it is treated as an unknown request and
+         * the session falls back to the live stream.
+         */
+        fun mixShowEpisodeMediaId(fileName: String): String =
+            MEDIA_ID_MIXSHOW_EPISODE_PREFIX + fileName.trim()
         private const val MEDIA_ID_TOP40_ROOT = "top40_root"
         private const val MEDIA_ID_TOP40_TRACK_PREFIX = "top40_track::"
         private const val MEDIA_ID_PLAYLISTS_ROOT = "playlists_root"
@@ -660,6 +669,12 @@ class RadioService : MediaLibraryService() {
                             val isActionOnly = requested.mediaId.startsWith(MEDIA_ID_PLAYLIST_ADD_CURRENT_PREFIX)
                             if (mapped.isNotEmpty()) {
                                 resolved += mapped
+                            } else if (!isActionOnly && requested.localConfiguration?.uri != null) {
+                                // A client (app UI) set its own MediaItem (track page, Top 40 ...):
+                                // keep it as it is. Only a request WITHOUT a URI needs the live
+                                // stream fallback below - otherwise every custom item would be
+                                // replaced by the radio stream.
+                                resolved += requested
                             } else if (!isActionOnly) {
                                 // Unknown id, or a voice "play <query>" request: Media3 delivers
                                 // playFromSearch() as a MediaItem with an empty mediaId and only a
@@ -2415,3 +2430,10 @@ private fun shouldDisplayTrack(title: String): Boolean {
 
 
 }
+
+/**
+ * Media id of a mix (Mix Shows episode) for a client-set MediaItem. The session resolves this id
+ * into the Mix Shows queue starting from that episode (resolveRequestedMediaItems); without it
+ * the session cannot recognise the item and falls back to the live stream.
+ */
+
