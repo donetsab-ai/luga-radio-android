@@ -1,3 +1,28 @@
+## [3.37] - 2026-12-29
+
+### Added (admin panel like the site)
+- Admin user bar is now grouped like the site's "My Account" page (`app.js`: `user-pill` +
+  `<details class="user-pill-group">`): standalone pills **Users / Air Schedule / Upload Mix / Geography /
+  Guest DJs / Track Battles** plus dropdown groups **Messaging** (Chat, Comments, Mailing),
+  **Audio Base** (Track base, Upload tracks, Update Base, Track covers, Cover proposals,
+  Auto-find covers, Update podcast) and **Status** (Listeners, Live counter, IP, Server).
+  A group pill is highlighted when one of its items is the open section.
+- New section **Upload Mix** - the site pill opens the mix upload form; in the app it opens the Guest DJ
+  submission screen (`guest_dj_submit.php`), the same form the site uses.
+- New section **Upload tracks** (Audio Base): loads `admin_tools.php?section=track_upload`
+  (`genres`, `default_genre`, `uploads`), style chips (RE / chill / house / trance) and an mp3 picker
+  (`OpenDocument`) that posts the file with `action=track_upload_save` (`AdminApi.postTrackUpload`;
+  the file field is retried as `file` -> `audio` -> `track` while the server answers `invalid_request`).
+- New section **Server** (Status): opens `https://lradio.in/listeners_sampler.php`, the page the site's
+  "Server" link opens.
+
+### Fixed (admin API base path)
+- `AdminApi` now calls the **root** `admin_tools.php` (`useRoot = true`), like the site
+  (`rootUrl('admin_tools.php')`). The `/new/admin_tools.php` copy is older and answers
+  `unknown_section` for the newest sections (e.g. `track_upload`), while the root one returns
+  `{ok:true, genres:[...], default_genre:"trance", uploads:[]}`.
+- Version bumped to 3.37 (`versionCode 27`, `versionName` 1.3.5).
+
 ## [3.36] - 2026-12-29
 
 ### Fixed ("Resident DJ" is the same role as "Pro" - no extra access level)

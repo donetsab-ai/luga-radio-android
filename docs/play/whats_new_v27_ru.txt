@@ -1,0 +1,4 @@
+• Админ-панель как на сайте: разделы собраны в группы — Messaging (Chat, Comments, Mailing), Audio Base (Track base, Upload tracks, Update Base, Track covers, Cover proposals, Auto-find covers, Update podcast) и Status (Listeners, Live counter, IP, Server)
+• Новые разделы админки: Upload Mix (форма загрузки микса), Upload tracks (загрузка mp3 в базу треков с выбором стиля) и Server (статус сервера и сэмплер слушателей)
+• Исправлены запросы админки к серверу — разделы открываются так же, как в веб-панели
+• Мелкие исправления стабильности

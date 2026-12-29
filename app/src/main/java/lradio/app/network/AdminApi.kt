@@ -8,6 +8,10 @@ import org.json.JSONObject
  *  - admin_tools.php?section=<section>  (GET lists, POST actions)
  *  - admin_stats.php?days=14            (listener statistics)
  *  - admin_mail.php?action=<action>     (e-mail broadcast)
+ *
+ * NOTE: the site calls the **root** admin_tools.php (`rootUrl('admin_tools.php')`). The copy under
+ * /new/ is older and does not know the newest sections (e.g. `track_upload`), so every admin call
+ * here uses the root path too (`useRoot = true`).
  */
 object AdminApi {
     suspend fun getTools(
@@ -18,7 +22,8 @@ object AdminApi {
     ): SiteApi.JsonResponse = SiteApi.getJson(
         context,
         "admin_tools.php?section=${SiteApi.enc(section)}$query",
-        bearer = token
+        bearer = token,
+        useRoot = true
     )
 
     suspend fun postTools(
@@ -29,8 +34,51 @@ object AdminApi {
         context,
         "admin_tools.php",
         body,
-        bearer = token
+        bearer = token,
+        useRoot = true
     )
+
+    /**
+     * Site admin "Upload tracks" (Audio Base -> Upload tracks): GET admin_tools.php?section=track_upload
+     * returns {ok, genres: [...], default_genre, uploads: [...]}.
+     */
+    suspend fun getTrackUploads(context: Context, token: String): SiteApi.JsonResponse =
+        SiteApi.getJson(context, "admin_tools.php?section=track_upload", bearer = token, useRoot = true)
+
+    /**
+     * Upload an mp3 to the track base (site admin "Upload tracks"): POST admin_tools.php with
+     * {action: track_upload_save, genre} + the audio file. The uploaded files are listed by
+     * [getTrackUploads] until the server moves them into mp3_lradio/main/base/<style>/.
+     *
+     * The site's uploader posts the file in the "file" field; "audio" and "track" are retried when
+     * the server answers invalid_request, so the upload works with either field name.
+     */
+    suspend fun postTrackUpload(
+        context: Context,
+        genre: String,
+        fileName: String,
+        bytes: ByteArray,
+        token: String
+    ): SiteApi.JsonResponse {
+        var last: SiteApi.JsonResponse? = null
+        for (field in listOf("file", "audio", "track")) {
+            val res = SiteApi.postMultipart(
+                context = context,
+                path = "admin_tools.php",
+                fields = mapOf("action" to "track_upload_save", "genre" to genre),
+                fileField = field,
+                fileName = fileName,
+                fileBytes = bytes,
+                fileMime = "audio/mpeg",
+                bearer = token,
+                useRoot = true
+            )
+            last = res
+            val error = res.json?.optString("error").orEmpty()
+            if (res.code in 200..299 || error != "invalid_request") return res
+        }
+        return last ?: SiteApi.JsonResponse(code = 0, json = null, raw = "", error = "upload_failed")
+    }
 
     /**
      * Upload a user avatar (site admin action: POST admin_tools.php?action=user_avatar&username=...,
@@ -49,7 +97,8 @@ object AdminApi {
         fileName = "avatar.jpg",
         fileBytes = jpegBytes,
         fileMime = "image/jpeg",
-        bearer = token
+        bearer = token,
+        useRoot = true
     )
 
     /**
@@ -69,7 +118,8 @@ object AdminApi {
         fileName = "avatar.jpg",
         fileBytes = jpegBytes,
         fileMime = "image/jpeg",
-        bearer = token
+        bearer = token,
+        useRoot = true
     )
 
     /**

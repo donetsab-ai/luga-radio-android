@@ -111,8 +111,11 @@ namespace = "lradio.app"
         // 24: cover priority - site cover database first, then internet (iTunes/Deezer), then placeholder
         // 25: role label on the account page + level refreshed from the site
         // 26: "Resident DJ" is the same role as "Pro" (level 2) - no extra access level
-        versionCode = 26
-        versionName = "1.3.4"
+// 27: admin panel like the site - grouped user bar (Messaging / Audio Base / Status), new sections
+//     "Upload Mix", "Upload tracks", "Server"; AdminApi now calls the ROOT admin_tools.php (the
+//     /new/ copy is older and misses sections like track_upload)
+        versionCode = 27
+        versionName = "1.3.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

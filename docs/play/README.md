@@ -1,6 +1,19 @@
-# Google Play — release checklist (v1.3.0 / versionCode 22) and Android Automotive OS assets (EP-4)
+# Google Play — release checklist (v1.3.5 / versionCode 27) and Android Automotive OS assets (EP-4)
 
-## 0. Publish versionCode 22 (what to click)
+## 0. Publish versionCode 27 (what to click)
+
+1. **Build the signed bundle.** `gradlew :app:bundleRelease` -> `app/build/outputs/bundle/release/app-release.aab`
+   (signed automatically when `keystore.properties` exists; without it the bundle is unsigned).
+   The bundle must be **versionCode 27 / versionName 1.3.5**.
+2. **Play Console -> Release -> Production -> Create new release**: upload the AAB, paste
+   `docs/play/whats_new_v27_ru.txt` into **What's new**, move the old build to **"Not included"**,
+   then *Review release -> Start rollout*.
+3. **Repeat on every track** (Internal / Closed / Open testing) - Play asks for the compliant bundle
+   on all tracks; the old version must be "Not included".
+4. **Store listing**: Description — `docs/play/listing_description_ru.txt`; Graphics -> Android
+   Automotive OS — the four screenshots from `docs/play/aaos/`.
+
+## 0a. Previous checklist (versionCode 22 / v1.3.0)
 
 1. **Build the signed bundle.**
    - Either in Android Studio: *Build -> Generate Signed App Bundle / APK -> Android App Bundle ->

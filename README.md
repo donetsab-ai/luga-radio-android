@@ -4,6 +4,12 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.37 (2026-12-29)
+- Admin panel matches the site's "My Account" user bar: grouped pills/dropdowns **Messaging** (Chat, Comments, Mailing), **Audio Base** (Track base, Upload tracks, Update Base, Track covers, Cover proposals, Auto-find covers, Update podcast) and **Status** (Listeners, Live counter, IP, Server) plus the standalone **Upload Mix** pill.
+- New admin sections: **Upload Mix** (opens the mix submission form), **Upload tracks** (`section=track_upload` + `action=track_upload_save` mp3 upload with style chips) and **Server** (`listeners_sampler.php`).
+- `AdminApi` now uses the root `admin_tools.php` (`useRoot = true`) like the site - `/new/admin_tools.php` is older and answers `unknown_section` for `track_upload`.
+- Version bumped to 3.37 (`versionCode 27`, `versionName` 1.3.5).
+
 ## Version 3.36 (2026-12-29)
 - "Resident DJ" == "Pro" (level 2): no extra level — `UserLevels` has the site's three levels (0 User, 1 Admin, 2 Pro/Resident DJ); admin picker shows User / Admin / Resident DJ (value 2), account page role and users-list suffix follow the same map.
 - Version bumped to 3.36 (`versionCode 26`, `versionName` 1.3.4).

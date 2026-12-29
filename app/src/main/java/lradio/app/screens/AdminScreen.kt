@@ -1,5 +1,10 @@
 package lradio.app.screens
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +31,8 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,7 +60,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import lradio.app.network.AdminApi
 import lradio.app.network.PodcastMainRepository
 import lradio.app.network.SiteApi
@@ -68,25 +77,48 @@ import lradio.app.ui.rememberRememberedScrollState
 
 private data class AdminSection(val id: String, val label: String)
 
-private val ADMIN_SECTIONS = listOf(
-    AdminSection("users", "Users"),
-    AdminSection("schedule", "Air Schedule"),
-    AdminSection("chat", "Chat"),
-    AdminSection("comments", "Comments"),
-    AdminSection("geo", "Geography"),
-    AdminSection("mailer", "Mailing"),
-    AdminSection("guest_submissions", "Guest DJs"),
-    AdminSection("track_battles", "Track Battles"),
-    AdminSection("tracks", "Track base"),
-    // Site admin: "Update Base" (track-scan) and "Update podcast" (podcast-scan) rescans.
-    AdminSection("track_scan", "Update Base"),
-    AdminSection("covers", "Covers"),
-    AdminSection("proposals", "Cover proposals"),
-    AdminSection("cover_finder", "Auto-find covers"),
-    AdminSection("podcast_scan", "Update podcast"),
-    AdminSection("live", "Live counter"),
-    AdminSection("ip", "IP"),
-    AdminSection("listeners", "Listeners")
+/** The site's admin user bar: standalone pills plus the "Messaging / Audio Base / Status" groups. */
+private sealed class AdminBarItem {
+    data class Single(val section: AdminSection) : AdminBarItem()
+    data class Group(val label: String, val items: List<AdminSection>) : AdminBarItem()
+}
+
+private val ADMIN_BAR: List<AdminBarItem> = listOf(
+    AdminBarItem.Single(AdminSection("users", "Users")),
+    AdminBarItem.Single(AdminSection("schedule", "Air Schedule")),
+    AdminBarItem.Single(AdminSection("mix_upload", "Upload Mix")),
+    AdminBarItem.Group(
+        "Messaging",
+        listOf(
+            AdminSection("chat", "Chat"),
+            AdminSection("comments", "Comments"),
+            AdminSection("mailer", "Mailing")
+        )
+    ),
+    AdminBarItem.Single(AdminSection("geo", "Geography")),
+    AdminBarItem.Single(AdminSection("guest_submissions", "Guest DJs")),
+    AdminBarItem.Single(AdminSection("track_battles", "Track Battles")),
+    AdminBarItem.Group(
+        "Audio Base",
+        listOf(
+            AdminSection("tracks", "Track base"),
+            AdminSection("track_upload", "Upload tracks"),
+            AdminSection("track_scan", "Update Base"),
+            AdminSection("covers", "Track covers"),
+            AdminSection("proposals", "Cover proposals"),
+            AdminSection("cover_finder", "Auto-find covers"),
+            AdminSection("podcast_scan", "Update podcast")
+        )
+    ),
+    AdminBarItem.Group(
+        "Status",
+        listOf(
+            AdminSection("listeners", "Listeners"),
+            AdminSection("live", "Live counter"),
+            AdminSection("ip", "IP"),
+            AdminSection("server", "Server")
+        )
+    )
 )
 
 /** Site-like administration screen (web admin panel sections over admin_tools.php / admin_mail.php). */
@@ -95,6 +127,7 @@ fun AdminScreen(
     onBack: () -> Unit = {},
     onOpenStats: () -> Unit = {},
     onOpenListeners: () -> Unit = {},
+    onOpenUploadMix: () -> Unit = {},
     currentUsername: String? = null
 ) {
     val context = LocalContext.current
@@ -137,36 +170,53 @@ fun AdminScreen(
             )
         }
 
+        // Site-like admin user bar: standalone pills + grouped dropdowns (Messaging / Audio Base /
+        // Status), see the "My Account" page of the site.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            ADMIN_SECTIONS.forEach { s ->
-                val sel = s.id == selected
-                val shape = RoundedCornerShape(20.dp)
-                Box(
-                    modifier = Modifier
-                        .clip(shape)
-                        .background(if (sel) Color(0xFFF97519) else Color.White.copy(alpha = 0.08f))
-                        .border(
-                            1.dp,
-                            if (sel) Color(0xFFF97519) else Color.White.copy(alpha = 0.18f),
-                            shape
-                        )
-                        .clickable { selected = s.id }
-                        .padding(horizontal = 12.dp, vertical = 7.dp)
-                ) {
-                    Text(
-                        text = s.label,
-                        color = if (sel) Color(0xFF2A100F) else Color.White,
-                        fontSize = 11.sp,
-                        lineHeight = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
+            ADMIN_BAR.forEach { item ->
+                when (item) {
+                    is AdminBarItem.Single -> AdminBarPill(
+                        label = item.section.label,
+                        selected = selected == item.section.id
+                    ) { selected = item.section.id }
+
+                    is AdminBarItem.Group -> {
+                        var expanded by remember { mutableStateOf(false) }
+                        val groupActive = item.items.any { it.id == selected }
+                        Box {
+                            AdminBarPill(label = "${item.label} \u25BE", selected = groupActive) {
+                                expanded = true
+                            }
+                            DropdownMenu(
+                                expanded = expanded,
+                                onDismissRequest = { expanded = false }
+                            ) {
+                                item.items.forEach { s ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Text(
+                                                text = s.label,
+                                                color = if (s.id == selected) Color(0xFFF97519) else Color.White,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (s.id == selected) FontWeight.Bold else FontWeight.Normal
+                                            )
+                                        },
+                                        onClick = {
+                                            selected = s.id
+                                            expanded = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -191,6 +241,7 @@ fun AdminScreen(
                 when (selected) {
                     "users" -> AdminUsersSection(tk, currentUsername)
                     "schedule" -> AdminScheduleSection(tk)
+                    "mix_upload" -> AdminMixUploadSection(onOpenUploadMix = onOpenUploadMix)
                     "chat" -> AdminChatSection(tk)
                     "comments" -> AdminCommentsSection(tk)
                     "geo" -> AdminGeoSection(tk)
@@ -198,6 +249,7 @@ fun AdminScreen(
                     "guest_submissions" -> AdminGuestSection(tk)
                     "track_battles" -> AdminBattlesSection(tk)
                     "tracks" -> AdminTracksSection(tk)
+                    "track_upload" -> AdminTrackUploadSection(tk)
                     "track_scan" -> AdminCatalogScanSection(tk, kind = "tracks")
                     "covers" -> AdminCoversSection(tk)
                     "proposals" -> AdminProposalsSection(tk)
@@ -205,6 +257,7 @@ fun AdminScreen(
                     "podcast_scan" -> AdminCatalogScanSection(tk, kind = "podcasts")
                     "live" -> AdminLiveSection(tk)
                     "ip" -> AdminIpSection(tk)
+                    "server" -> AdminServerSection()
                     "listeners" -> AdminListenersSection(tk, onOpenStats, onOpenListeners)
                 }
             }
@@ -242,6 +295,33 @@ internal fun AdminPanel(
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content
+        )
+    }
+}
+
+/** One pill of the site-like admin user bar (group pills pass the "▾" in the label). */
+@Composable
+private fun AdminBarPill(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    Box(
+        modifier = Modifier
+            .clip(shape)
+            .background(if (selected) Color(0xFFF97519) else Color.White.copy(alpha = 0.08f))
+            .border(
+                1.dp,
+                if (selected) Color(0xFFF97519) else Color.White.copy(alpha = 0.18f),
+                shape
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 7.dp)
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Color(0xFF2A100F) else Color.White,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
         )
     }
 }
@@ -568,6 +648,256 @@ private fun AdminLiveSection(token: String) {
         // Fill the remaining height so the footer stays at the bottom of short pages.
         Spacer(Modifier.weight(1f))
         // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
+    }
+}
+
+/**
+ * Site admin "Upload Mix" (user bar of the "My Account" page): the site pill opens the mix upload
+ * form (the same guest_dj_submit.php form as "Submit a mix"). In the app that is the Guest DJ screen.
+ */
+@Composable
+private fun AdminMixUploadSection(onOpenUploadMix: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.mix_upload")))
+    ) {
+        AdminPanel("Upload Mix") {
+            AdminFootnote(
+                "Upload a mix (mp3) to LUGA RADIO - the same form the site's \"Upload Mix\" opens. The mix " +
+                    "is sent for review and appears in the mix archive (Mix Shows / Podcast) once approved."
+            )
+            AdminButton(text = "Open upload form") { onOpenUploadMix() }
+        }
+        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.weight(1f))
+        AppFooterBar()
+    }
+}
+
+/** File name of a picked document (content:// URI), used for the upload form. */
+private fun queryDisplayName(context: android.content.Context, uri: Uri): String? {
+    return try {
+        context.contentResolver
+            .query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
+            ?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+    } catch (_: Throwable) {
+        null
+    }
+}
+
+/**
+ * Site admin "Upload tracks" (Audio Base -> Upload tracks): pending uploads from
+ * admin_tools.php?section=track_upload, the style chips and an mp3 picker that posts the file with
+ * action=track_upload_save (see AdminApi.postTrackUpload).
+ */
+@Composable
+private fun AdminTrackUploadSection(token: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var loading by remember { mutableStateOf(true) }
+    var genres by remember { mutableStateOf<List<String>>(emptyList()) }
+    var genre by remember { mutableStateOf("") }
+    var uploads by remember { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var status by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var fileName by remember { mutableStateOf("") }
+    var fileBytes by remember { mutableStateOf<ByteArray?>(null) }
+
+    fun load() {
+        scope.launch {
+            loading = true
+            val res = runCatching { AdminApi.getTrackUploads(context, token) }.getOrNull()
+            val j = res?.json
+            if (res == null || j == null || !j.optBoolean("ok", false)) {
+                status = res?.let { AdminApi.errorMessage(it) } ?: "Failed to load the upload list"
+            } else {
+                val arr = j.optJSONArray("genres")
+                val list = ArrayList<String>()
+                if (arr != null) {
+                    for (i in 0 until arr.length()) {
+                        val v = arr.optString(i).trim()
+                        if (v.isNotEmpty()) list.add(v)
+                    }
+                }
+                genres = list
+                if (genre.isBlank()) {
+                    genre = j.optString("default_genre").trim().ifBlank { list.firstOrNull().orEmpty() }
+                }
+                uploads = j.optJSONArray("uploads").objects()
+            }
+            loading = false
+        }
+    }
+
+    LaunchedEffect(Unit) { load() }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            busy = true
+            val picked = runCatching {
+                withContext(Dispatchers.IO) {
+                    val name = queryDisplayName(context, uri) ?: "upload.mp3"
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                    name to bytes
+                }
+            }.getOrNull()
+            busy = false
+            if (picked?.second == null) {
+                status = "Could not read the selected file"
+            } else {
+                fileName = picked.first
+                fileBytes = picked.second
+                status = ""
+            }
+        }
+    }
+
+    fun upload() {
+        val bytes = fileBytes ?: return
+        val name = fileName.ifBlank { "upload.mp3" }
+        val style = genre.ifBlank { "trance" }
+        busy = true
+        status = ""
+        scope.launch {
+            val res = runCatching { AdminApi.postTrackUpload(context, style, name, bytes, token) }.getOrNull()
+            val j = res?.json
+            busy = false
+            if (res == null || j == null || !j.optBoolean("ok", false)) {
+                status = res?.let { AdminApi.errorMessage(it) } ?: "Upload failed"
+                return@launch
+            }
+            status = "Uploaded: $name ($style)"
+            fileBytes = null
+            fileName = ""
+            load()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.track_upload")))
+    ) {
+        AdminPanel("Upload tracks") {
+            if (loading) AdminLoaderText()
+            AdminStatusText(status)
+            AdminFootnote(
+                "Adds an mp3 to the track base: the file is stored under mp3_lradio/main/base/<style>/ on " +
+                    "the server - the same uploader as \"Upload tracks\" in the site admin."
+            )
+            if (genres.isNotEmpty()) {
+                Text(
+                    text = "Style",
+                    color = Color.White.copy(alpha = 0.75f),
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    genres.forEach { g ->
+                        val sel = g == genre
+                        val shape = RoundedCornerShape(20.dp)
+                        Box(
+                            modifier = Modifier
+                                .clip(shape)
+                                .background(if (sel) Color(0xFFF97519) else Color.White.copy(alpha = 0.08f))
+                                .border(1.dp, if (sel) Color(0xFFF97519) else Color.White.copy(alpha = 0.18f), shape)
+                                .clickable(enabled = !busy) { genre = g }
+                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                        ) {
+                            Text(
+                                text = g,
+                                color = if (sel) Color(0xFF2A100F) else Color.White,
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = fileName.ifBlank { "No file selected" },
+                color = Color(0xFFC0B4B1),
+                fontSize = 11.sp,
+                lineHeight = 14.sp
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AdminButton(text = "Choose mp3\u2026", enabled = !busy) {
+                    picker.launch(arrayOf("audio/mpeg", "audio/*", "*/*"))
+                }
+                AdminButton(
+                    text = if (busy) "Uploading\u2026" else "Upload",
+                    enabled = !busy && fileBytes != null && genre.isNotBlank()
+                ) { upload() }
+            }
+            if (uploads.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Uploads: ${uploads.size}",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                uploads.take(15).forEach { u ->
+                    val label = listOf("name", "file", "filename", "title", "track")
+                        .map { u.optString(it).trim() }
+                        .firstOrNull { it.isNotBlank() }
+                        .orEmpty()
+                    val style = u.optString("genre").trim()
+                    val line = listOf(label, style).filter { it.isNotBlank() }.joinToString(" \u00B7 ")
+                    if (line.isNotBlank()) {
+                        Text(
+                            text = line,
+                            color = Color(0xFFC0B4B1),
+                            fontSize = 11.sp,
+                            lineHeight = 14.sp,
+                            modifier = Modifier.padding(top = 2.dp)
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.weight(1f))
+        AppFooterBar()
+    }
+}
+
+/** Status -> Server: the site links to listeners_sampler.php (it opens in a new browser tab). */
+@Composable
+private fun AdminServerSection() {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.server")))
+    ) {
+        AdminPanel("Server status") {
+            AdminFootnote(
+                "Listener sampler and server status - the same page the site's \"Server\" link opens " +
+                    "(listeners_sampler.php): sampler health, 192/128 kbps listener counts, peaks and the " +
+                    "listening history graph."
+            )
+            AdminButton(text = "Open server status") {
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse("https://lradio.in/listeners_sampler.php"))
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.weight(1f))
         AppFooterBar()
     }
 }

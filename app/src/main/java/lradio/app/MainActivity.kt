@@ -1243,6 +1243,8 @@ Screen.Admin -> {
             onBack = { current = adminBackTarget },
             onOpenStats = { adminBackTarget = Screen.Admin; current = Screen.Stats },
             onOpenListeners = { adminBackTarget = Screen.Admin; current = Screen.Listeners },
+            // "Upload Mix" opens the mix upload form (guest_dj_submit.php), like the site's pill.
+            onOpenUploadMix = { adminBackTarget = Screen.Admin; current = Screen.GuestDj },
             currentUsername = userSession?.username
         )
     }
