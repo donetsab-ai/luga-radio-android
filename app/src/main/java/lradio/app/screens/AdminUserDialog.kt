@@ -307,7 +307,10 @@ private fun AdminUserHeader(
     }
 }
 
-/** Access level chips: 0 = User, 1 = Admin, 2 = Pro, 3 = Resident DJ (same values as the site). */
+/**
+ * Access level chips - the same three values as the site: 0 = User, 1 = Admin, 2 = Pro
+ * ("Resident DJ" is the same role as Pro, see [lradio.app.auth.UserLevels]).
+ */
 @Composable
 private fun AdminLevelPicker(level: Int, enabled: Boolean, onChange: (Int) -> Unit) {
     Text(
@@ -319,7 +322,7 @@ private fun AdminLevelPicker(level: Int, enabled: Boolean, onChange: (Int) -> Un
     // Two rows: "Resident DJ" is too wide for a single row on narrow phones.
     listOf(
         listOf(0 to "User", 1 to "Admin"),
-        listOf(2 to "Pro", 3 to "Resident DJ")
+        listOf(2 to "Resident DJ")
     ).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { (value, label) ->

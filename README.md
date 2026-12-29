@@ -4,6 +4,10 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.36 (2026-12-29)
+- "Resident DJ" == "Pro" (level 2): no extra level — `UserLevels` has the site's three levels (0 User, 1 Admin, 2 Pro/Resident DJ); admin picker shows User / Admin / Resident DJ (value 2), account page role and users-list suffix follow the same map.
+- Version bumped to 3.36 (`versionCode 26`, `versionName` 1.3.4).
+
 ## Version 3.35 (2026-12-29)
 - "Resident DJ" access level (3) like the site: `auth/UserLevels.kt` (0 User, 1 Admin, 2 Pro, 3 Resident DJ); 4 chips in the admin user dialog, `(resident dj)` suffix in the users list, "Role: …" line on the account page, level refreshed from the site DB on every account visit (no re-login needed), unknown/missing level defaults to User. Test `UserLevelsTest`.
 - Version bumped to 3.35 (`versionCode 25`, `versionName` 1.3.3).

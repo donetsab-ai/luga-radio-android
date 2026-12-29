@@ -14,14 +14,19 @@ class UserLevelsTest {
 
     @Test
     fun levelLabelsMatchTheSite() {
+        // Same three levels as the site: User / Admin / Pro, and "Resident DJ" IS Pro (level 2).
         assertEquals("User", UserLevels.label(UserLevels.USER))
         assertEquals("Admin", UserLevels.label(UserLevels.ADMIN))
-        assertEquals("Pro", UserLevels.label(UserLevels.PRO))
-        assertEquals("Resident DJ", UserLevels.label(UserLevels.RESIDENT_DJ))
+        assertEquals("Resident DJ", UserLevels.label(UserLevels.PRO))
+        assertEquals(UserLevels.PRO, UserLevels.RESIDENT_DJ)
+        assertEquals(0, UserLevels.USER)
+        assertEquals(1, UserLevels.ADMIN)
+        assertEquals(2, UserLevels.RESIDENT_DJ)
         assertEquals("", UserLevels.adminSuffix(UserLevels.USER))
+        assertEquals(" (admin)", UserLevels.adminSuffix(UserLevels.ADMIN))
         assertEquals(" (resident dj)", UserLevels.adminSuffix(UserLevels.RESIDENT_DJ))
         assertTrue(UserLevels.isAdmin(1))
-        assertTrue(UserLevels.isResidentDj(3))
+        assertTrue(UserLevels.isResidentDj(2))
         assertFalse(UserLevels.isAdmin(UserLevels.RESIDENT_DJ))
     }
 }

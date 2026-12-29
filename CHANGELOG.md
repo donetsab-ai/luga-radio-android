@@ -1,3 +1,14 @@
+## [3.36] - 2026-12-29
+
+### Fixed ("Resident DJ" is the same role as "Pro" - no extra access level)
+- `auth/UserLevels.kt`: back to the site's three levels - 0 = User, 1 = Admin, 2 = Pro (`log_base.txt` has only
+  0/1/2, the site's account page and admin select know only User/Admin/Pro). `RESIDENT_DJ` is now just an alias
+  of `PRO` (same value 2) and the label shown in the app - there is no level 3.
+- `AdminUserDialog` "Access level": three chips again (User / Admin / Resident DJ = level 2);
+  `RegistrationScreen` "Role:" line and the `AdminScreen` users suffix `(resident dj)` use the same map.
+- `UserLevelsTest` updated: PRO == RESIDENT_DJ == 2, no level 3.
+- Version bumped to 3.36 (`versionCode 26`, `versionName` 1.3.4).
+
 ## [3.35] - 2026-12-29
 
 ### Added ("Resident DJ" user level, same numeric values as the site)

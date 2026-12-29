@@ -8,7 +8,7 @@ import java.net.URL
 object AuthRepository {
     /**
      * Account metadata from the site DB. [accountType] is the access level
-     * (0 = User, 1 = Admin, 2 = Pro, 3 = Resident DJ - see [UserLevels]); it is refreshed with the
+     * (0 = User, 1 = Admin, 2 = Pro / Resident DJ - see [UserLevels]); it is refreshed with the
      * rest of the meta so a level changed by an admin on the site shows up without re-login.
      */
     data class UserMeta(

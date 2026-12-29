@@ -1,20 +1,23 @@
 package lradio.app.auth
 
 /**
- * User access levels - the same numeric values the site uses (log_base.txt column 3 / profile.php
- * "level" / the admin "Access level" select):
- *   0 = User, 1 = Admin, 2 = Pro, 3 = Resident DJ.
+ * User access levels - the same three numeric values the site uses (log_base.txt column 3 /
+ * profile.php "level" / the admin "Access level" select): 0 = User, 1 = Admin, 2 = Pro.
+ *
+ * "Resident DJ" is the same role as "Pro" (level 2) - there is no extra level; [RESIDENT_DJ] is
+ * only an alias for [PRO] and the label used in the app.
  */
 object UserLevels {
     const val USER = 0
     const val ADMIN = 1
+    /** Level 2: "Pro" on the site, "Resident DJ" is the same role. */
     const val PRO = 2
-    const val RESIDENT_DJ = 3
+    /** Alias: Resident DJ == Pro (one level, no extra value). */
+    const val RESIDENT_DJ = PRO
 
-    /** Role label, same wording as the site's account page ("Role: Admin / Pro / User"). */
+    /** Role label ("Role: User / Admin / Resident DJ"). */
     fun label(level: Int): String = when (level) {
         ADMIN -> "Admin"
-        PRO -> "Pro"
         RESIDENT_DJ -> "Resident DJ"
         else -> "User"
     }
@@ -22,7 +25,6 @@ object UserLevels {
     /** Short suffix for the admin users list ("name  (admin)"). */
     fun adminSuffix(level: Int): String = when (level) {
         ADMIN -> " (admin)"
-        PRO -> " (pro)"
         RESIDENT_DJ -> " (resident dj)"
         else -> ""
     }

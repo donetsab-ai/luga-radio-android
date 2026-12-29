@@ -109,9 +109,10 @@ namespace = "lradio.app"
         // 23: Mix Shows / Podcasts like the site (only mixes with a file; archived ones hidden),
         //     Podcast item in the menu, admin "Update Base" / "Update podcast"
         // 24: cover priority - site cover database first, then internet (iTunes/Deezer), then placeholder
-        // 25: "Resident DJ" user level (3) like the site + role label on the account page
-        versionCode = 25
-        versionName = "1.3.3"
+        // 25: role label on the account page + level refreshed from the site
+        // 26: "Resident DJ" is the same role as "Pro" (level 2) - no extra access level
+        versionCode = 26
+        versionName = "1.3.4"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {
