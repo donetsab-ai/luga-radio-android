@@ -106,8 +106,10 @@ namespace = "lradio.app"
         //     car icons) + Android Automotive OS screenshots for the Play listing (EP-4)
         // 22: audio focus + wake mode/wake lock in the player (Play: "unable to produce audio in
         //     the Android Auto environment")
-        versionCode = 22
-        versionName = "1.3.0"
+        // 23: Mix Shows / Podcasts like the site (only mixes with a file; archived ones hidden),
+        //     Podcast item in the menu, admin "Update Base" / "Update podcast"
+        versionCode = 23
+        versionName = "1.3.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

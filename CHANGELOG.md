@@ -1,3 +1,33 @@
+## [3.33] - 2026-12-29
+
+### Fixed (Mix Shows / Podcasts parity with the site: only mixes whose file still exists are listed)
+- **Archived mixes were still listed** (`PodcastMainRepository`, `PodcastScreen`, `MixShowDetailsScreen`,
+  `RadioService`): `data/main.txt` has a 5th column `removed` - the server keeps only the latest ~5 mp3 files per
+  show, older rows stay in the file so their likes still count. The app ignored that column and offered mixes
+  whose file was deleted.
+  - `Episode.removed` is parsed from col4 (`removed`); new `PodcastMainRepository.loadVisibleCached()` and
+    `invalidateCache()`;
+  - `PodcastScreen` lists only available mixes and shows the site's footnote
+    "N archived mixes hidden (file removed) — their likes still count towards the mixshow total.";
+  - `MixShowDetailsScreen` lists only the available mixes of the show, while the show's total likes still
+    include the archived ones (site parity) + the footnote "N archived mixes hidden (file removed); their likes
+    are still included in the total.";
+  - the car library ("Mix Shows" in Android Auto / AAOS) and the car search only offer mixes with a file.
+- **"Podcast" was missing in the app menu** (`LRadioOverlayMenu`): the site navigation is Main / MixShows /
+  Podcast / Top 40 / Chat / About - the app had `PodcastScreen` but no entry point. Added the item between
+  MixShows and Top 40; the `?page=podcasts` deep link now opens `Screen.Podcast` (it used to open MixShows).
+
+### Admin parity with the web admin panel (all 17 site sections now present)
+- new **Update Base** (`track-scan`) and **Update podcast** (`podcast-scan`) sections in `AdminScreen` - the only
+  two of the site's 17 admin sections that were missing: confirmation dialog -> `POST admin_tools.php
+  {action: scan_tracks | scan_podcasts}` -> the site's result message (Added N / Flagged inactive N /
+  Hidden (file removed) N / Reactivated|Restored N) and the "Marked inactive" track list; "Update podcast"
+  drops the cached `main.txt` so Podcast / MixShows refresh immediately (the site clears `podcastCache` too).
+- Verified on the emulator: Podcast = 59 available + "39 archived mixes hidden…" (`main.txt` has 39 `removed`
+  rows), "Resonation Radio" shows 5 available mixes (317/316/315/311/312) while 308/309/310 (removed, 2 likes)
+  are hidden, show total 5 = all rows including the archived ones.
+- Version bumped to 3.33 (`versionCode 23`, `versionName` 1.3.1).
+
 ## [3.32] - 2026-12-29
 
 ### Fixed (Play, rejected again on 29 Dec: "your application is unable to produce audio in the Android Auto environment")

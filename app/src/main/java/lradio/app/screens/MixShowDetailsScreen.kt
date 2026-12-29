@@ -95,6 +95,7 @@ fun MixShowDetailsScreen(
     var episodes by remember { mutableStateOf<List<PodcastMainRepository.Episode>>(emptyList()) }
     var episodeLikes by remember { mutableStateOf<Map<String, Int>>(emptyMap()) }
     var showLikesTotal by remember { mutableStateOf(0) }
+    var archivedCount by remember { mutableStateOf(0) }
 
     var expandedEpisodeId by remember { mutableStateOf<String?>(null) }
 
@@ -109,16 +110,20 @@ fun MixShowDetailsScreen(
             PodcastMainRepository.loadAllCached(force = true)
         }
         val showName = model.entry.title.trim()
-        val filteredEpisodes = allEpisodes
-            .filter { it.title.contains(showName, ignoreCase = true) }
+        val showEpisodesAll = allEpisodes.filter { it.title.contains(showName, ignoreCase = true) }
+        // Site parity: only mixes that still have a file on the server are listed; the archived ones
+        // (col4 == "removed") stay in main.txt and keep counting their likes in the show total.
+        archivedCount = showEpisodesAll.count { it.removed }
+        val visibleEpisodes = showEpisodesAll
+            .filter { !it.removed }
             .sortedWith(
                 compareByDescending<PodcastMainRepository.Episode> { it.epochMs ?: Long.MIN_VALUE }
                     .thenByDescending { it.dateRaw }
             )
 
-        episodes = filteredEpisodes
-        episodeLikes = filteredEpisodes.associate { it.fileName to it.likes }
-        showLikesTotal = filteredEpisodes.sumOf { it.likes }
+        episodes = visibleEpisodes
+        episodeLikes = visibleEpisodes.associate { it.fileName to it.likes }
+        showLikesTotal = showEpisodesAll.sumOf { it.likes }
         loading = false
     }
 
@@ -289,6 +294,18 @@ fun MixShowDetailsScreen(
                         .background(headerBg, shape = RoundedCornerShape(12.dp))
                         .padding(horizontal = 10.dp, vertical = 8.dp)
                 )
+            }
+
+            if (!loading && archivedCount > 0) {
+                item {
+                    Text(
+                        text = "$archivedCount archived mix${if (archivedCount == 1) "" else "es"} hidden " +
+                            "(file removed); their likes are still included in the total.",
+                        color = Color(0xFF9E9E9E),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp)
+                    )
+                }
             }
 
             when {

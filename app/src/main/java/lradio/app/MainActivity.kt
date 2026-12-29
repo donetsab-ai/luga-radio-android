@@ -390,7 +390,8 @@ private fun App() {
             "", "main" -> current = Screen.Main
             "battle" -> current = Screen.Battle
             "schedule" -> current = Screen.MixShows
-            "podcasts" -> current = Screen.MixShows
+            // Site: ?page=podcasts is the podcast/mixes list (the app has its own Podcast screen).
+            "podcasts" -> current = Screen.Podcast
             "top40" -> current = Screen.Top40
             "chat" -> current = Screen.Chat
             "orders" -> current = Screen.Orders

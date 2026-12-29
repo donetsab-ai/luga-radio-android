@@ -1039,7 +1039,9 @@ class RadioService : MediaLibraryService() {
      * browse list over the 10 s content-load limit; the cover is resolved when an episode starts.
      */
     private suspend fun buildMixShowEpisodeItems(limit: Int = MIXSHOWS_LIST_LIMIT): List<MediaItem> {
-        val episodes = runCatching { PodcastMainRepository.loadAllCached() }.getOrDefault(emptyList())
+        // Site parity: only mixes whose mp3 still exists on the server (col4 != "removed"); archived
+        // rows stay in main.txt for the likes total but are not offered for playback.
+        val episodes = runCatching { PodcastMainRepository.loadVisibleCached() }.getOrDefault(emptyList())
             .sortedWith(
                 compareByDescending<PodcastMainRepository.Episode> { it.epochMs ?: Long.MIN_VALUE }
                     .thenByDescending { it.dateRaw }
@@ -1257,7 +1259,7 @@ class RadioService : MediaLibraryService() {
 
         // Mix Shows / Top 40: both lists are cached, so the search stays fast (DR-3: <= 10 s).
         if (out.size < SEARCH_RESULT_LIMIT) {
-            val episodes = runCatching { PodcastMainRepository.loadAllCached() }.getOrDefault(emptyList())
+            val episodes = runCatching { PodcastMainRepository.loadVisibleCached() }.getOrDefault(emptyList())
             for (episode in episodes) {
                 if (out.size >= SEARCH_RESULT_LIMIT) break
                 val haystack = normalizeKey(episode.title)

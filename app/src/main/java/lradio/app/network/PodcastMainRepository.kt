@@ -35,6 +35,10 @@ object PodcastMainRepository {
         val likes: Int,        // col1 likes/weight
         val dateRaw: String,   // col2 as-is
         val epochMs: Long?,    // parsed best-effort
+        // col4 == "removed": the mp3 was deleted on the server (only the last ~5 mixes per show are
+        // kept as files). The row stays in main.txt so its likes still count towards the show total,
+        // but the site does not list it any more (podcasts / mixshow pages).
+        val removed: Boolean = false,
     ) {
         val title: String get() = fileName.removeSuffix(".mp3").trim()
 
@@ -54,6 +58,19 @@ object PodcastMainRepository {
         cached = parsed
         cacheAtMs = now
         parsed
+    }
+
+    /**
+     * Episodes that still have a physical file on the server - the same list the site shows on the
+     * Podcast page and inside a mixshow ("N archived mixes hidden (file removed)").
+     */
+    suspend fun loadVisibleCached(force: Boolean = false): List<Episode> =
+        loadAllCached(force).filter { !it.removed }
+
+    /** Drops the in-memory cache (admin "Update podcast" rescan, like the site clears podcastCache). */
+    fun invalidateCache() {
+        cached = emptyList()
+        cacheAtMs = 0
     }
 
     private fun downloadText(): String? {
@@ -86,11 +103,13 @@ object PodcastMainRepository {
                     ?.toDoubleOrNull()
                     ?.toInt() ?: 0
                 val date = cols.getOrNull(2)?.trim().orEmpty()
+                val removedFlag = cols.getOrNull(4)?.trim().equals("removed", ignoreCase = true)
                 Episode(
                     fileName = file,
                     likes = likes,
                     dateRaw = date,
-                    epochMs = parseDateToEpoch(date)
+                    epochMs = parseDateToEpoch(date),
+                    removed = removedFlag
                 )
             }
             .toList()

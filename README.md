@@ -4,6 +4,11 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.33 (2026-12-29)
+- Mix Shows / Podcasts like the site: `main.txt` col4 `removed` mixes (file deleted, kept for likes) are hidden — `Episode.removed`, `loadVisibleCached()`, footnote "N archived mixes hidden (file removed)…", show total likes still include them; car "Mix Shows" list/search filtered too. Added the missing **Podcast** entry to the app menu (`?page=podcasts` deep link opens it).
+- Admin: added the two missing site sections — **Update Base** (`scan_tracks`) and **Update podcast** (`scan_podcasts`) with confirmation, result message and "Marked inactive" list; podcast rescan drops the cached main.txt.
+- Version bumped to 3.33 (`versionCode 23`, `versionName` 1.3.1).
+
 ## Version 3.32 (2026-12-29)
 - Android Auto "no audio" fix: ExoPlayer now gets `USAGE_MEDIA/CONTENT_TYPE_MUSIC` attributes, `setWakeMode(WAKE_MODE_NETWORK)` and `setHandleAudioBecomingNoisy(true)`; the service requests audio focus itself (best-effort, `AudioFocusRequest` / legacy API) so a denied request never leaves the player suppressed in BUFFERING, plus `android.permission.WAKE_LOCK` in the manifest.
 - Verified on the AAOS emulator: Auto legacy test green, `requestAudioFocus -> 0` (denied by the image's audio hardening) yet PLAYING, `ExoPlayer:WakeLockManager (partial)` held.

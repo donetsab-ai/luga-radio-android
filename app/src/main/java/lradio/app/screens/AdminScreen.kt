@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.RadioButton
@@ -31,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.launch
 import lradio.app.network.AdminApi
+import lradio.app.network.PodcastMainRepository
 import lradio.app.network.SiteApi
 import lradio.app.playlists.PlaylistStore
 import lradio.app.ui.SiteCard
@@ -75,9 +78,12 @@ private val ADMIN_SECTIONS = listOf(
     AdminSection("guest_submissions", "Guest DJs"),
     AdminSection("track_battles", "Track Battles"),
     AdminSection("tracks", "Track base"),
+    // Site admin: "Update Base" (track-scan) and "Update podcast" (podcast-scan) rescans.
+    AdminSection("track_scan", "Update Base"),
     AdminSection("covers", "Covers"),
     AdminSection("proposals", "Cover proposals"),
     AdminSection("cover_finder", "Auto-find covers"),
+    AdminSection("podcast_scan", "Update podcast"),
     AdminSection("live", "Live counter"),
     AdminSection("ip", "IP"),
     AdminSection("listeners", "Listeners")
@@ -192,9 +198,11 @@ fun AdminScreen(
                     "guest_submissions" -> AdminGuestSection(tk)
                     "track_battles" -> AdminBattlesSection(tk)
                     "tracks" -> AdminTracksSection(tk)
+                    "track_scan" -> AdminCatalogScanSection(tk, kind = "tracks")
                     "covers" -> AdminCoversSection(tk)
                     "proposals" -> AdminProposalsSection(tk)
                     "cover_finder" -> AdminCoverFinderSection(tk)
+                    "podcast_scan" -> AdminCatalogScanSection(tk, kind = "podcasts")
                     "live" -> AdminLiveSection(tk)
                     "ip" -> AdminIpSection(tk)
                     "listeners" -> AdminListenersSection(tk, onOpenStats, onOpenListeners)
@@ -560,6 +568,141 @@ private fun AdminLiveSection(token: String) {
         // Fill the remaining height so the footer stays at the bottom of short pages.
         Spacer(Modifier.weight(1f))
         // Copyright strip at the bottom of the page (visible only when scrolled to the end).
+        AppFooterBar()
+    }
+}
+
+/**
+ * Site admin "Update Base" (track-scan) and "Update podcast" (podcast-scan): POST admin_tools.php with
+ * {action: scan_tracks | scan_podcasts}. The server re-reads the audio directories: new files are
+ * added to base.txt / main.txt, tracks whose file is gone are flagged inactive and mixes whose file is
+ * gone are marked "removed" - such a mix stays in main.txt so its likes still count towards the show
+ * total, but it is no longer listed (see PodcastMainRepository.Episode.removed).
+ */
+@Composable
+private fun AdminCatalogScanSection(token: String, kind: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val isTracks = kind == "tracks"
+    var busy by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("") }
+    var inactiveTitles by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    fun rescan() {
+        if (busy) return
+        busy = true
+        status = ""
+        inactiveTitles = emptyList()
+        scope.launch {
+            val action = if (isTracks) "scan_tracks" else "scan_podcasts"
+            val res = runCatching {
+                AdminApi.postTools(context, JSONObject().put("action", action), token)
+            }.getOrNull()
+            val j = res?.json
+            busy = false
+            if (res == null || j == null || !j.optBoolean("ok", false)) {
+                status = "The audio catalog could not be rescanned. Check that the server data " +
+                    "directories are available and writable."
+                return@launch
+            }
+            if (!isTracks) {
+                // The rescan may have flagged mixes as removed: drop the cached main.txt so the
+                // Podcast / MixShows lists refresh immediately (the site clears podcastCache too).
+                PodcastMainRepository.invalidateCache()
+            }
+            val added = j.optInt("added", 0)
+            status = buildString {
+                append("Scan complete. Added $added new file(s).")
+                if (isTracks) {
+                    val inactive = j.optJSONArray("inactive")
+                    val titles = ArrayList<String>()
+                    if (inactive != null) {
+                        for (i in 0 until inactive.length()) {
+                            val t = inactive.optString(i).trim()
+                            if (t.isNotEmpty()) titles.add(t)
+                        }
+                    }
+                    inactiveTitles = titles
+                    append(" Flagged inactive: ${titles.size}.")
+                    val reactivated = j.optInt("reactivated", 0)
+                    if (reactivated > 0) append(" Reactivated: $reactivated.")
+                } else {
+                    append(" Hidden (file removed): ${j.optInt("removed", 0)}.")
+                    val reactivated = j.optInt("reactivated", 0)
+                    if (reactivated > 0) append(" Restored: $reactivated.")
+                }
+            }
+        }
+    }
+
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text(if (isTracks) "Rescan the track base?" else "Rescan the podcast base?") },
+            text = {
+                Text(
+                    if (isTracks)
+                        "Existing catalog entries are preserved and tracks whose file is gone are flagged inactive."
+                    else
+                        "Existing catalog entries are preserved; mixes whose file is gone are marked removed and hidden in the lists (their likes still count)."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirm = false
+                    rescan()
+                }) { Text("Rescan") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirm = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberRememberedScrollState(rememberScrollMemory("admin.scan.$kind")))
+    ) {
+        AdminPanel(if (isTracks) "Update track base" else "Update podcast base") {
+            if (busy) AdminLoaderText("Scanning the audio catalog…")
+            AdminStatusText(status)
+            AdminFootnote(
+                if (isTracks)
+                    "Re-reads the track audio directories on the server: new files are added to the " +
+                        "catalog, tracks whose file is gone are flagged inactive."
+                else
+                    "Re-reads the podcast audio directory on the server: new mixes are added; mixes " +
+                        "whose file is gone are marked removed (hidden in Podcast and MixShows) and " +
+                        "their likes still count towards the show total."
+            )
+            AdminButton(
+                text = if (busy) "Scanning…" else if (isTracks) "Update Base" else "Update podcast",
+                enabled = !busy
+            ) { confirm = true }
+            if (inactiveTitles.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Marked inactive",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    lineHeight = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                inactiveTitles.forEach { title ->
+                    Text(
+                        text = title,
+                        color = Color(0xFFC0B4B1),
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.weight(1f))
         AppFooterBar()
     }
 }

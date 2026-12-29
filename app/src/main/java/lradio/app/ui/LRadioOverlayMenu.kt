@@ -121,7 +121,7 @@ fun LRadioOverlayMenu(
                 val itemShape = RoundedCornerShape(2.dp)
 
                 val mainItems = listOf(
-                    Screen.Main, Screen.MixShows, Screen.Top40,
+                    Screen.Main, Screen.MixShows, Screen.Podcast, Screen.Top40,
                     Screen.Chat, Screen.About
                 )
 

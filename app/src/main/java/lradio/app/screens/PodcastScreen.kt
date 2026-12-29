@@ -44,14 +44,20 @@ fun PodcastScreen(
 
     var loading by remember { mutableStateOf(true) }
     var episodes by remember { mutableStateOf<List<PodcastMainRepository.Episode>>(emptyList()) }
+    var archivedCount by remember { mutableStateOf(0) }
 
     LaunchedEffect(Unit) {
         loading = true
         val all = PodcastMainRepository.loadAllCached(force = true)
-        episodes = all.sortedWith(
-            compareByDescending<PodcastMainRepository.Episode> { it.epochMs ?: Long.MIN_VALUE }
-                .thenByDescending { it.dateRaw }
-        )
+        // Site parity: mixes whose file was removed stay in main.txt for the likes total but are
+        // not listed ("N archived mixes hidden (file removed)").
+        archivedCount = all.count { it.removed }
+        episodes = all
+            .filter { !it.removed }
+            .sortedWith(
+                compareByDescending<PodcastMainRepository.Episode> { it.epochMs ?: Long.MIN_VALUE }
+                    .thenByDescending { it.dateRaw }
+            )
         loading = false
     }
 
@@ -73,6 +79,18 @@ fun PodcastScreen(
                     .background(headerBg)
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             )
+        }
+
+        if (!loading && archivedCount > 0) {
+            item {
+                Text(
+                    text = "$archivedCount archived mix${if (archivedCount == 1) "" else "es"} hidden " +
+                        "(file removed) — their likes still count towards the mixshow total.",
+                    color = Color(0xFF9E9E9E),
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp)
+                )
+            }
         }
 
         if (loading) {
