@@ -11,9 +11,13 @@ import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -438,6 +442,89 @@ class RadioService : MediaLibraryService() {
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    /** Music stream attributes (USAGE_MEDIA / CONTENT_TYPE_MUSIC) used for audio focus in the car. */
+    private val playerAudioAttributes: AudioAttributes by lazy {
+        AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+            .build()
+    }
+
+    // --- audio focus -------------------------------------------------------------------------
+    // Android Auto routes / keeps the media audio of an app based on audio focus, so the service
+    // must hold focus. ExoPlayer's own focus manager is disabled (handleAudioFocus = false) on
+    // purpose: when a car image denies the request ("audio hardening", Android 12+ background
+    // restrictions) ExoPlayer stays suppressed in BUFFERING and the car is silent. Requesting the
+    // focus ourselves makes it best-effort - playback starts either way.
+    private val audioManager: AudioManager? by lazy {
+        runCatching { getSystemService(Context.AUDIO_SERVICE) as? AudioManager }.getOrNull()
+    }
+    private var focusRequest: AudioFocusRequest? = null
+    private var legacyFocusListener: AudioManager.OnAudioFocusChangeListener? = null
+    private var resumeOnFocusGain = false
+
+    private val onAudioFocusChange = AudioManager.OnAudioFocusChangeListener { change ->
+        mainHandler.post {
+            if (!::player.isInitialized) return@post
+            when (change) {
+                AudioManager.AUDIOFOCUS_LOSS -> {
+                    resumeOnFocusGain = false
+                    if (player.playWhenReady) runCatching { player.pause() }
+                }
+                AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                    resumeOnFocusGain = player.playWhenReady
+                    if (player.playWhenReady) runCatching { player.pause() }
+                }
+                AudioManager.AUDIOFOCUS_GAIN, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT -> {
+                    if (resumeOnFocusGain) {
+                        resumeOnFocusGain = false
+                        runCatching { player.play() }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun requestAudioFocusBestEffort() {
+        val am = audioManager ?: return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val attrs = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+                val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attrs)
+                    .setAcceptsDelayedFocusGain(false)
+                    .setWillPauseWhenDucked(false)
+                    .setOnAudioFocusChangeListener(onAudioFocusChange, mainHandler)
+                    .build()
+                focusRequest = request
+                val result = am.requestAudioFocus(request)
+                Log.i(TAG, "requestAudioFocus -> $result")
+            } else {
+                legacyFocusListener = onAudioFocusChange
+                @Suppress("DEPRECATION")
+                val result = am.requestAudioFocus(onAudioFocusChange, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+                Log.i(TAG, "requestAudioFocus (legacy) -> $result")
+            }
+        }
+    }
+
+    private fun abandonAudioFocusBestEffort() {
+        val am = audioManager ?: return
+        runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                focusRequest?.let { am.abandonAudioFocusRequest(it) }
+                focusRequest = null
+            } else {
+                legacyFocusListener?.let { am.abandonAudioFocus(it) }
+                legacyFocusListener = null
+            }
+        }
+        resumeOnFocusGain = false
+    }
+
     override fun onCreate() {
         super.onCreate()
         Log.d(TAG, "onCreate")
@@ -445,7 +532,17 @@ class RadioService : MediaLibraryService() {
         hideLauncherOnAutomotive()
         setMediaNotificationProvider(ThrottledMediaNotificationProvider(this))
 
-        player = ExoPlayer.Builder(this).build()
+        // Audio focus + wake mode matter a lot in the car: Android Auto drives its media audio
+        // routing / arbitration by audio focus (ExoPlayer does NOT request focus unless asked), and
+        // while the phone screen is off the player must hold a partial wake lock + Wi-Fi lock or the
+        // stream stalls. Without both, playback "plays" but the car stays silent.
+        player = ExoPlayer.Builder(this)
+            // handleAudioFocus = false: the focus is requested by requestAudioFocusBestEffort()
+            // (see above) so that a denied request never leaves ExoPlayer suppressed/silent.
+            .setAudioAttributes(playerAudioAttributes, /* handleAudioFocus= */ false)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_NETWORK)
+            .build()
 
         val activityIntent = Intent(this, MainActivity::class.java)
         val pendingIntent = PendingIntent.getActivity(
@@ -771,6 +868,12 @@ class RadioService : MediaLibraryService() {
                     applyEqToDynamicsProcessing()
                 }
                 refreshNowPlayingCommandButtons()
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                // Hold audio focus while the stream should play (Android Auto routes media audio by
+                // focus); release it otherwise. Best-effort: a denial does not stop playback.
+                if (playWhenReady) requestAudioFocusBestEffort() else abandonAudioFocusBestEffort()
             }
 
             override fun onMetadata(metadata: Metadata) {
@@ -2271,6 +2374,7 @@ private fun shouldDisplayTrack(title: String): Boolean {
     override fun onDestroy() {
         unregisterTrackReceiver()
         stopSongPolling()
+        abandonAudioFocusBestEffort()
         bitmapExecutor.shutdownNow()
         songPollExecutor.shutdownNow()
         serviceScope.coroutineContext.cancel()

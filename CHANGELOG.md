@@ -1,3 +1,28 @@
+## [3.32] - 2026-12-29
+
+### Fixed (Play, rejected again on 29 Dec: "your application is unable to produce audio in the Android Auto environment")
+- **No audio focus and no wake lock - "audio works on the phone but not in the car"** (`RadioService.kt`):
+  `ExoPlayer.Builder(this).build()` used every default: Media3's `handleAudioFocus` defaults to **false**
+  (the player never requested audio focus) and the wake mode defaulted to `WAKE_MODE_NONE`. Android Auto
+  routes / keeps an app's media audio by audio focus, and with the phone screen off a player without a partial
+  wake lock stalls - exactly the "no audio in the car" symptom.
+  - `setAudioAttributes(USAGE_MEDIA + CONTENT_TYPE_MUSIC, handleAudioFocus = false)`,
+    `setWakeMode(C.WAKE_MODE_NETWORK)`, `setHandleAudioBecomingNoisy(true)`;
+  - the focus is now requested by the service itself (`requestAudioFocusBestEffort()` when playWhenReady turns
+    true, abandoned on pause / destroy; `AudioFocusRequest` on API 26+, the legacy API on 24-25) and playback
+    is paused/resumed on focus loss/gain.
+  - best-effort on purpose: the AAOS emulator's audio "hardening" answers the request with
+    `AUDIOFOCUS_REQUEST_FAILED` for an app without a visible activity, and ExoPlayer's own focus manager then
+    left the stream suppressed in BUFFERING (reproduced: `AS.HardeningEnforcer: Focus request DENIED ...
+    Audio focus request blocked by hardening` + state BUFFERING). With the manual request the stream starts
+    either way and the focus is held wherever the system grants it.
+- `AndroidManifest.xml`: added `android.permission.WAKE_LOCK` - `setWakeMode` needs it, without it the player
+  crashed with a SecurityException in `PowerManagerService.acquireWakeLock`.
+- Verified on the AAOS emulator (audio enabled): `:app:connectedDebugAndroidTest` green, `RadioService:
+  requestAudioFocus -> 0` (denied by hardening) yet the stream plays, and `dumpsys power` shows
+  `ExoPlayer:WakeLockManager (partial)` while playing.
+- Version bumped to 3.32 (`versionCode 22`, `versionName` 1.3.0).
+
 ## [3.31] - 2026-12-25
 
 ### Changed (AAOS: own-screen criteria PE-1 / SA-1 / ST-1 / VD-2) + Play EP-4 assets

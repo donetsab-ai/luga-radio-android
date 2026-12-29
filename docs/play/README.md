@@ -1,6 +1,6 @@
-# Google Play — release checklist (v1.2.9 / versionCode 21) and Android Automotive OS assets (EP-4)
+# Google Play — release checklist (v1.3.0 / versionCode 22) and Android Automotive OS assets (EP-4)
 
-## 0. Publish versionCode 21 (what to click)
+## 0. Publish versionCode 22 (what to click)
 
 1. **Build the signed bundle.**
    - Either in Android Studio: *Build -> Generate Signed App Bundle / APK -> Android App Bundle ->
@@ -14,10 +14,10 @@
      ```
      then `gradlew :app:bundleRelease` -> `app/build/outputs/bundle/release/app-release.aab`
      (signed automatically when the file exists; without it the bundle is unsigned).
-   - Check the version: the bundle must be **versionCode 21 / versionName 1.2.9**.
+   - Check the version: the bundle must be **versionCode 22 / versionName 1.3.0**.
 2. **Play Console -> Release -> Production -> Create new release**:
    - upload the AAB;
-   - **What's new** — paste `docs/play/whats_new_v21_ru.txt`;
+   - **What's new** — paste `docs/play/whats_new_v22_ru.txt`;
    - if the old build is still listed, move it to **"Not included"**;
    - *Review release -> Start rollout to Production*.
 3. **Repeat the same for every track you use** (Closed testing, Open testing, Internal testing) —

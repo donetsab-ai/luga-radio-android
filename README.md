@@ -4,6 +4,11 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.32 (2026-12-29)
+- Android Auto "no audio" fix: ExoPlayer now gets `USAGE_MEDIA/CONTENT_TYPE_MUSIC` attributes, `setWakeMode(WAKE_MODE_NETWORK)` and `setHandleAudioBecomingNoisy(true)`; the service requests audio focus itself (best-effort, `AudioFocusRequest` / legacy API) so a denied request never leaves the player suppressed in BUFFERING, plus `android.permission.WAKE_LOCK` in the manifest.
+- Verified on the AAOS emulator: Auto legacy test green, `requestAudioFocus -> 0` (denied by the image's audio hardening) yet PLAYING, `ExoPlayer:WakeLockManager (partial)` held.
+- Version bumped to 3.32 (`versionCode 22`, `versionName` 1.3.0).
+
 ## Version 3.31 (2026-12-25)
 - AAOS own-screen criteria: launcher entry moved to `activity-alias` `LauncherAlias` and disabled on Android Automotive OS (`util/Automotive.kt`, PE-1); `AmbientBackdrop` static + `SplashHost` skipped + no `basicMarquee()` on automotive (SA-1/ST-1); white car icons (`ic_auto_heart_filled_white`, `ic_auto_playlist_added_white`, VD-2), orange variants removed.
 - EP-4: AAOS screenshots `docs/play/aaos/landscape_{1_browse,2_now_playing}.png` (1024x768) and `portrait_{1_browse,2_now_playing}.png` (800x1280) plus `docs/play/README.md` (upload path, listing-vs-car table, adb commands).

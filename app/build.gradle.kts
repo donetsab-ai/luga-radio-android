@@ -104,8 +104,10 @@ namespace = "lradio.app"
         // 20: live stream URL fallback (Shoutcast port blocked -> HTTPS 8443 endpoint of the site)
         // 21: AAOS own-screen criteria (launcher hidden on automotive, no animations/marquee, white
         //     car icons) + Android Automotive OS screenshots for the Play listing (EP-4)
-        versionCode = 21
-        versionName = "1.2.9"
+        // 22: audio focus + wake mode/wake lock in the player (Play: "unable to produce audio in
+        //     the Android Auto environment")
+        versionCode = 22
+        versionName = "1.3.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

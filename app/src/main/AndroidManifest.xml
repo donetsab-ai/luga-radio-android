@@ -13,6 +13,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- ExoPlayer setWakeMode(C.WAKE_MODE_NETWORK): keeps the live stream alive while the phone
+         screen is off (car / pocket); Android Auto is unusable without it. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <!-- Downloading to public Music folder on Android 9 and below -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
