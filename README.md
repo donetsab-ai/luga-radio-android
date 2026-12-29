@@ -4,6 +4,11 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.40 (2026-12-29)
+- Night darkening by time of day now applies to **every** page: the app root background carries `Modifier.nightVeil()` (Main, Mix Shows, Playlists, About, Sign in...), Battle / Chat got the veil on their own gradients, Privacy policy's nested Scaffold is transparent, and the splash background is veiled too.
+- The **player** follows the cycle: `TopPlayerBar` and the EQ / volume panel use the site's night wash (`rgba(5,8,16,.58)` at `--night`, new `Modifier.nightWash()`), so the red bar keeps its colour and only dims.
+- Version bumped to 3.40 (`versionCode 30`, `versionName` 1.3.8).
+
 ## Version 3.39 (2026-12-29)
 - Night veil by time of day exactly like the site (`.night-veil` gradient + warm glows, `Modifier.nightVeil()` for screens with their own background: Top 40, mixshow, Admin).
 - Podcast list styled like Top 40 (rounded rows, cover thumbnail + rank badge, `MIXSHOW · likes`, `⋮`, no upload dates).

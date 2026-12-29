@@ -29,9 +29,15 @@ fun PrivacyPolicyScreen(onBack: () -> Unit) {
     // Android 16+): zero insets here so the status bar height is not applied twice.
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        // Transparent: the page background (with the site night veil) comes from the app root,
+        // otherwise this nested Scaffold would paint an opaque colour over the day/night veil.
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 windowInsets = WindowInsets(0, 0, 0, 0),
+                colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent
+                ),
                 title = { Text("Privacy Policy") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

@@ -75,6 +75,8 @@ import kotlinx.coroutines.isActive
 import lradio.app.ui.LRadioTheme
 import lradio.app.ui.AmbientBackdrop
 import lradio.app.ui.AmbientOverlay
+import lradio.app.ui.nightVeil
+import lradio.app.ui.nightWash
 import lradio.app.util.hideLauncherOnAutomotive
 import lradio.app.util.isAutomotiveOs
 import lradio.app.ui.LocalWeatherInfo
@@ -985,6 +987,10 @@ override fun onMetadata(metadata: Metadata) {
                     )
                 )
             )
+                // Site .night-veil (background darkening by time of day): this column paints the
+                // page background of every screen that does not have its own, so the veil goes here
+                // and covers Main, Mix Shows, Chat, Playlists, About, Sign in, Admin ...
+                .nightVeil()
         ) {
             TopPlayerBar(
                 isPlaying = isPlaying,
@@ -1429,6 +1435,8 @@ private fun VolumePanel(
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp)
                 .heightIn(max = maxPanelHeight)
+                // Site .eq-panel::after: night wash on the EQ / volume panel.
+                .nightWash()
         ) {
             Column(
                 modifier = Modifier
@@ -2358,6 +2366,9 @@ fun TopPlayerBar(
                     )
                 )
             }
+            // Site .player-panel::after: the player panel is dimmed by the night factor too, so the
+            // bar follows the day -> sunset -> night -> dawn cycle like every page.
+            .nightWash()
     ) {
         Row(
             modifier = Modifier

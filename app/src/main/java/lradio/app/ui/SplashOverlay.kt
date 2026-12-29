@@ -97,7 +97,9 @@ fun SplashOverlay(modifier: Modifier = Modifier) {
                         Color(0xFF1E0707)
                     )
                 )
-            ),
+            )
+            // Same day/night veil as the pages (site .night-veil) on the splash background.
+            .nightVeil(),
         contentAlignment = Alignment.Center
     ) {
         Image(

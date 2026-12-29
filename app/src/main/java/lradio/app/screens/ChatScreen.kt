@@ -58,6 +58,7 @@ import lradio.app.ui.SiteCard
 import lradio.app.ui.SiteSectionHeading
 import lradio.app.util.countryFlagEmoji
 import lradio.app.ui.AppFooterBar
+import lradio.app.ui.nightVeil
 import java.util.Locale
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -162,6 +163,8 @@ fun ChatScreen(
                     )
                 )
             )
+            // Site .night-veil on top of this screen's own background.
+            .nightVeil()
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             Column(

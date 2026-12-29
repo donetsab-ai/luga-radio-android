@@ -83,6 +83,29 @@ fun Modifier.nightVeil(): Modifier {
     return drawBehind { drawNightVeil(night) }
 }
 
+/**
+ * Site surface wash for night (`.content-card::after`, `.player-panel::after`, `.eq-panel::after`,
+ * `.topbar::after` ...): a flat `rgba(5, 8, 16, .58)` layer at `opacity: var(--night)`. Unlike
+ * [nightVeil] (the page background gradient) this keeps the surface colour and only dims it, so it
+ * is used for the player bar, the EQ panel, cards and other panels.
+ */
+@Composable
+fun Modifier.nightWash(): Modifier {
+    var tick by remember { mutableStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            tick++
+        }
+    }
+    val night = remember(tick) { computeNightFactor(LocalTime.now()) }
+    return drawBehind {
+        if (night > 0.01f) {
+            drawRect(color = Color(5, 8, 16).copy(alpha = 0.58f * night.coerceIn(0f, 1f)))
+        }
+    }
+}
+
 /** Draws the site `.night-veil` layers for the given night factor (0..1). */
 fun DrawScope.drawNightVeil(night: Float) {
     if (night <= 0.01f) return

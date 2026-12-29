@@ -1,3 +1,22 @@
+## [3.40] - 2026-12-29
+
+### Fixed (night darkening now really covers every page and the player)
+- The global night veil was drawn *behind* the app content column, which paints its own gradient, so
+  on Main / Mix Shows / Playlists / About / Sign in / Lists nothing was darkened. The app root column
+  (`MainActivity`) now carries `Modifier.nightVeil()` - one veil for every screen that does not paint
+  its own background.
+- Screens with their own opaque background got the same veil: `BattleScreen`, `ChatScreen` (red
+  gradient) - `AdminScreen`, `PodcastScreen`, `Top40Screen`, `MixShowDetailsScreen` already had it.
+- `PrivacyPolicyScreen`: its nested `Scaffold` / `TopAppBar` are transparent now, otherwise they
+  painted an opaque colour over the page background and the veil.
+- `SplashOverlay`: the splash background gets the veil too.
+- **Player**: `TopPlayerBar` and the EQ / volume panel are dimmed by the night factor with the site's
+  surface wash (`.player-panel::after` / `.eq-panel::after`: `rgba(5, 8, 16, .58)` at `opacity:
+  var(--night)`), via the new `Modifier.nightWash()`. The red bar keeps its colour and only darkens.
+- Verified on the phone (night, 22:52): Main, Mix Shows, Chat, EQ panel and the player bar are all
+  darkened with the site's night palette.
+- Version bumped to 3.40 (`versionCode 30`, `versionName` 1.3.8).
+
 ## [3.39] - 2026-12-29
 
 ### Added (site-like details)

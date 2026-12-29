@@ -118,8 +118,10 @@ namespace = "lradio.app"
 //     counter on MixShows/Podcast; mix playback fixed (session media id + no queue clearing)
 // 29: site night veil by time of day (night-veil gradient), Podcast list like Top 40 (no dates),
 //     mix page: full cover, icon back, mp3 length before play, share preview card, new comments UI
-        versionCode = 29
-        versionName = "1.3.7"
+// 30: night darkening on EVERY page (app root background, Battle, Chat, Privacy policy, splash) and
+//     on the player bar + EQ panel (site .player-panel::after / .eq-panel::after night wash)
+        versionCode = 30
+        versionName = "1.3.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

@@ -41,6 +41,7 @@ import lradio.app.ui.SiteCard
 import lradio.app.ui.SiteSectionHeading
 import lradio.app.ui.AppFooterBar
 import lradio.app.ui.LazyFooterGap
+import lradio.app.ui.nightVeil
 
 /** Track Battle (site 7.12): daily A/B battle, voting, results, history, track nominations. */
 @Composable
@@ -209,6 +210,8 @@ fun BattleScreen(
                     )
                 )
             )
+            // Site .night-veil on top of this screen's own background.
+            .nightVeil()
     ) {
         Row(
             modifier = Modifier
