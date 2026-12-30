@@ -4,6 +4,12 @@
 - Play warning for version code 16 ("App Bundle содержит нативный код… загрузите файл с отладочными символами"): the only `.so` is `androidx.graphics:graphics-path:1.0.1` (`libandroidx.graphics.path.so`, Compose UI dependency) and it ships already stripped, so no debug symbols can be extracted. `ndk { debugSymbolLevel = "FULL" }` added and `ndkVersion = "29.0.14206865"` pinned (AGP's default pointed at a half-installed NDK 25.1 and warned "Unable to strip library … missing strip tool"); the message is advisory and does not block publishing.
 - Version 3.26 (`versionCode 16`, `versionName 1.2.4`).
 
+## Version 3.44 (2026-12-30)
+- Mixshow page: fixed mojibake — broadcast day/time now prints `Monday · 21:00` (was `Monday Â· 21:00`), the header shows the arrow **icon** instead of `â† Back`, `Loading…` fixed.
+- Chat: invalid-country flag skip compared with the proper emoji escape.
+- `PageBackgroundBrush` extracted and used by every page with its own background (root, mixshow, Chat, Battle, Admin) — the mixshow page no longer starts brighter than the player bar above.
+- Version bumped to 3.44 (`versionCode 34`, `versionName` 1.3.12).
+
 ## Version 3.43 (2026-12-30)
 - Fixed the step between the player bar and the page: the root background gradient now starts with the player bar's bottom colour (`#7A0D0D`) and eases down to `#0B0B0B`; the ambient glow/particles fade in from the top edge (96 dp DstIn mask) so the top blob no longer starts abruptly under the bar.
 - Version bumped to 3.43 (`versionCode 33`, `versionName` 1.3.11).

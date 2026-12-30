@@ -126,8 +126,10 @@ namespace = "lradio.app"
 //     (the app used to redraw the whole window at 60 fps while idle); EQ bars idle when paused
 // 33: page background continues the player bar colour and the ambient glow fades in from the top
 //     (no visible step between the player, the background and the content)
-        versionCode = 33
-        versionName = "1.3.11"
+// 34: mixshow page fixes - mojibake ("A with a line" instead of "·", "â†" instead of the back arrow),
+//     back as an icon, shared PageBackgroundBrush on every page with its own background
+        versionCode = 34
+        versionName = "1.3.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         ndk {

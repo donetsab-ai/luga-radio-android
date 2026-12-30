@@ -1,4 +1,4 @@
-package lradio.app.screens
+﻿package lradio.app.screens
 
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -200,16 +200,7 @@ fun BattleScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                brush = Brush.linearGradient(
-                    listOf(
-                        Color(0xFFA51A1A),
-                        Color(0xFF841616),
-                        Color(0xFF5B1010),
-                        Color(0xFF3B0B0B)
-                    )
-                )
-            )
+            .background(lradio.app.ui.PageBackgroundBrush)
             // Site .night-veil on top of this screen's own background.
             .nightVeil()
     ) {

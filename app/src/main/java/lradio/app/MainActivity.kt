@@ -1012,18 +1012,8 @@ override fun onMetadata(metadata: Metadata) {
             Modifier
                 .fillMaxSize()
                 .background(
-                    // Page background: it CONTINUES the player bar (its bottom colour) and eases down
-                    // into the site's dark red and the near-black bottom. Before, the gradient started
-                    // from the bright page red (#A51A1A) right under the darker player bar, which left
-                    // a visible step between the player, the background and the content.
-                    Brush.verticalGradient(
-                        0f to Color(0xFF7A0D0D),      // == TopPlayerBar bottom colour (seamless)
-                        0.05f to Color(0xFF7C0E0E),
-                        0.28f to Color(0xFF601010),
-                        0.58f to Color(0xFF3B0B0B),
-                        0.80f to Color(0xFF1E0C0C),
-                        1f to Color(0xFF0B0B0B)
-                    )
+                    // Page background: continues the player bar colour (no step under the player bar).
+                    lradio.app.ui.PageBackgroundBrush
                 )
                 // Site .night-veil (background darkening by time of day): this column paints the
                 // page background of every screen that does not have its own, so the veil goes here

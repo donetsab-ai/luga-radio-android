@@ -43,6 +43,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.PlaylistAdd
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.ContentScale
@@ -129,14 +130,7 @@ fun MixShowDetailsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.background,
-                        Color(0xFF0B0B0B)
-                    )
-                )
-            )
+            .background(lradio.app.ui.PageBackgroundBrush)
             // Site .night-veil: this page paints its own background, so the day/night darkening
             // is applied on top of it.
             .nightVeil()
@@ -171,15 +165,14 @@ fun MixShowDetailsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "â† Back",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Color.White,
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(vertical = 4.dp)
-                            .clickable { onBack() }
-                    )
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Color.White
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
                     IconButton(onClick = {
                         ShareUtils.share(
                             ctx,
@@ -261,7 +254,7 @@ fun MixShowDetailsScreen(
                         // Day + Time
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "${model.localDay} Â· ${model.localTime}",
+                            text = "${model.localDay} \u00B7 ${model.localTime}",
                             style = MaterialTheme.typography.bodyMedium,
                             color = Color(0xFFFF8C00)
                         )
@@ -301,7 +294,7 @@ fun MixShowDetailsScreen(
             when {
                 loading -> item {
                     Text(
-                        text = "Loadingâ€¦",
+                        text = "Loading\u2026",
                         style = MaterialTheme.typography.bodyMedium,
                         color = Color(0xFFCCCCCC)
                     )

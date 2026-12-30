@@ -1,12 +1,12 @@
-# Google Play — release checklist (v1.3.11 / versionCode 33) and Android Automotive OS assets (EP-4)
+# Google Play — release checklist (v1.3.12 / versionCode 34) and Android Automotive OS assets (EP-4)
 
-## 0. Publish versionCode 33 (what to click)
+## 0. Publish versionCode 34 (what to click)
 
 1. **Build the signed bundle.** `gradlew :app:bundleRelease` -> `app/build/outputs/bundle/release/app-release.aab`
    (signed automatically when `keystore.properties` exists; without it the bundle is unsigned).
-   The bundle must be **versionCode 33 / versionName 1.3.11**.
+   The bundle must be **versionCode 34 / versionName 1.3.12**.
 2. **Play Console -> Release -> Production -> Create new release**: upload the AAB, paste
-   `docs/play/whats_new_v33_ru.txt` into **What's new**, move the old build to **"Not included"**,
+   `docs/play/whats_new_v34_ru.txt` into **What's new**, move the old build to **"Not included"**,
    then *Review release -> Start rollout*.
 3. **Repeat on every track** (Internal / Closed / Open testing) - Play asks for the compliant bundle
    on all tracks; the old version must be "Not included".

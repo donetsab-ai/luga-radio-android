@@ -1,4 +1,4 @@
-package lradio.app.screens
+﻿package lradio.app.screens
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -153,16 +153,7 @@ fun ChatScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                brush = Brush.linearGradient(
-                    listOf(
-                        Color(0xFFA51A1A),
-                        Color(0xFF841616),
-                        Color(0xFF5B1010),
-                        Color(0xFF3B0B0B)
-                    )
-                )
-            )
+            .background(lradio.app.ui.PageBackgroundBrush)
             // Site .night-veil on top of this screen's own background.
             .nightVeil()
     ) {
@@ -658,7 +649,7 @@ private fun Avatar(
         }
     )
         val flag = countryFlagEmoji(countryCode)
-        if (countryCode != null && flag != "ðŸ³ï¸") {
+        if (countryCode != null && flag != "\uD83C\uDFF3\uFE0F") {
             BasicText(flag, style = TextStyle(fontSize = 10.sp, color = Color.White.copy(alpha = 0.75f)))
         }
     }

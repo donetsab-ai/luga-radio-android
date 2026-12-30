@@ -1,3 +1,24 @@
+## [3.44] - 2026-12-30
+
+### Fixed (mixshow page: broken characters and the Back button)
+- `MixShowDetailsScreen.kt` had mojibake literals (UTF-8 read as Latin-1):
+  - the broadcast day/time printed `Monday Â· 21:00` (the "A with a line" was `Â` from the broken
+    middle dot `·`) - now it uses the `\u00B7` escape;
+  - the header drew `â†` + " Back" instead of the arrow - the header is now an **arrow icon**
+    (`IconButton` + `Icons.AutoMirrored.Filled.ArrowBack`), the same as the mix player and the track
+    page;
+  - `Loadingâ€¦` -> `Loading\u2026`.
+- `ChatScreen.kt`: the "no flag" fallback was compared against the mojibake `ðŸ³ï¸` -> now
+  `\uD83C\uDFF3\uFE0F` (the invalid-country flag is skipped correctly again).
+- `ui/Theme.kt`: extracted `PageBackgroundBrush` (starts at the player bar's bottom colour `#7A0D0D`
+  and eases to `#0B0B0B`) and applied it to every page that paints its own background - the root
+  column, the mixshow page, Chat, Battle and Admin. The mixshow page no longer starts with a brighter
+  red right under the player bar (measured: `#911613` bar -> `#7A100E` page instead of `#911613` ->
+  `#A21919`).
+- Verified on the device (day mode): mixshow page shows the arrow icon, `Monday · 21:00`, and the
+  background ramps `#7A0D0D -> #5E0F0F -> #1C0B0B` without a step; Chat looks consistent too.
+- Version bumped to 3.44 (`versionCode 34`, `versionName` 1.3.12).
+
 ## [3.43] - 2026-12-30
 
 ### Fixed (visible step between the player bar and the page background)
